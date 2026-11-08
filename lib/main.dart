@@ -47,21 +47,9 @@ class MyApp extends StatelessWidget {
               builder: (context) {
                 final user = arguments.user;
                 return switch (settings.name) {
-                  AppRoutes.dashboardKaryawan => DashboardKaryawan(
-                    email: user.email,
-                    name: user.name,
-                    role: user.role,
-                  ),
-                  AppRoutes.dashboardManager => DashboardManager(
-                    email: user.email,
-                    name: user.name,
-                    role: user.role,
-                  ),
-                  AppRoutes.dashboardPengawas => DashboardPengawas(
-                    email: user.email,
-                    name: user.name,
-                    role: user.role,
-                  ),
+                  AppRoutes.dashboardKaryawan => DashboardKaryawan(user: user),
+                  AppRoutes.dashboardManager => DashboardManager(user: user),
+                  AppRoutes.dashboardPengawas => DashboardPengawas(user: user),
                   _ => const _InvalidRoutePage(),
                 };
               },

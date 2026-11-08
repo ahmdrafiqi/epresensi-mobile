@@ -6,9 +6,7 @@ class ApiConstants {
 
   static String get baseUrl {
     final value = _configuredBaseUrl.isEmpty
-        ? (_isReleaseBuild
-              ? ''
-              : 'http://10.0.2.2:8000/api')
+        ? (_isReleaseBuild ? '' : 'http://10.0.2.2:8000/api')
         : _configuredBaseUrl.trim();
     final uri = Uri.tryParse(value);
 
@@ -16,7 +14,8 @@ class ApiConstants {
         !uri.hasAuthority ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
-        (uri.scheme != 'https' && !(!_isReleaseBuild && uri.scheme == 'http')) ||
+        (uri.scheme != 'https' &&
+            !(!_isReleaseBuild && uri.scheme == 'http')) ||
         uri.hasQuery ||
         uri.hasFragment) {
       throw StateError(
@@ -29,6 +28,7 @@ class ApiConstants {
 
   static String get login => '$baseUrl/login';
   static String get logout => '$baseUrl/logout';
+  static String get currentUser => '$baseUrl/me';
 }
 
 class DashboardRouteArgs {

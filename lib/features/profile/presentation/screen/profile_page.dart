@@ -1,24 +1,18 @@
 import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:flutter/material.dart';
 
 class ProfilePage extends StatelessWidget {
-  final String email;
-  final String name;
-  final String role;
+  final UserModel user;
   final VoidCallback onLogout;
 
-  const ProfilePage({
-    super.key,
-    required this.email,
-    required this.name,
-    required this.role,
-    required this.onLogout,
-  });
+  const ProfilePage({super.key, required this.user, required this.onLogout});
 
-  String get _displayName => name.trim().isEmpty ? 'Pengguna' : name.trim();
+  String get _displayName =>
+      user.name.trim().isEmpty ? 'Pengguna' : user.name.trim();
 
   String get _displayRole {
-    final normalizedRole = role.trim().toLowerCase();
+    final normalizedRole = user.role.trim().toLowerCase();
     if (normalizedRole.isEmpty) return 'Pengguna';
     return normalizedRole[0].toUpperCase() + normalizedRole.substring(1);
   }
@@ -57,11 +51,12 @@ class ProfilePage extends StatelessWidget {
                   _ProfileIdentity(
                     name: _displayName,
                     role: _displayRole,
+                    profilePhoto: user.profilePhoto,
                     onEditPhoto: () =>
                         _showUnavailableMessage(context, 'Ubah foto profil'),
                   ),
                   const SizedBox(height: 24),
-                  _ProfileDetails(email: email, role: _displayRole),
+                  _ProfileDetails(user: user, role: _displayRole),
                   const SizedBox(height: 24),
                   Text(
                     'AKUN & APLIKASI',
@@ -175,11 +170,13 @@ class _ProfileAppBar extends StatelessWidget {
 class _ProfileIdentity extends StatelessWidget {
   final String name;
   final String role;
+  final String? profilePhoto;
   final VoidCallback onEditPhoto;
 
   const _ProfileIdentity({
     required this.name,
     required this.role,
+    required this.profilePhoto,
     required this.onEditPhoto,
   });
 
@@ -196,9 +193,31 @@ class _ProfileIdentity extends StatelessWidget {
                 color: AppColors.whitePrimary,
                 shape: BoxShape.circle,
               ),
-              child: const CircleAvatar(
+              child: CircleAvatar(
                 radius: 54,
-                backgroundImage: AssetImage('assets/images/profile.jpg'),
+                backgroundColor: AppColors.background,
+                child: ClipOval(
+                  child: profilePhoto == null
+                      ? Image.asset(
+                          'assets/images/profile.jpg',
+                          width: 108,
+                          height: 108,
+                          fit: BoxFit.cover,
+                        )
+                      : Image.network(
+                          profilePhoto!,
+                          width: 108,
+                          height: 108,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              Image.asset(
+                                'assets/images/profile.jpg',
+                                width: 108,
+                                height: 108,
+                                fit: BoxFit.cover,
+                              ),
+                        ),
+                ),
               ),
             ),
             Positioned(
@@ -250,10 +269,10 @@ class _ProfileIdentity extends StatelessWidget {
 }
 
 class _ProfileDetails extends StatelessWidget {
-  final String email;
+  final UserModel user;
   final String role;
 
-  const _ProfileDetails({required this.email, required this.role});
+  const _ProfileDetails({required this.user, required this.role});
 
   @override
   Widget build(BuildContext context) {
@@ -269,12 +288,22 @@ class _ProfileDetails extends StatelessWidget {
           _ProfileDetailRow(
             icon: Icons.mail_outline,
             label: 'Email',
-            value: email,
+            value: user.email,
           ),
           _ProfileDetailRow(
             icon: Icons.phone_android_outlined,
             label: 'Nomor HP',
-            value: 'Belum tersedia',
+            value: user.phoneNumber ?? 'Belum tersedia',
+          ),
+          _ProfileDetailRow(
+            icon: Icons.badge_outlined,
+            label: 'Nopek',
+            value: user.nopek ?? 'Belum tersedia',
+          ),
+          _ProfileDetailRow(
+            icon: Icons.work_outline,
+            label: 'Jabatan',
+            value: user.position ?? 'Belum tersedia',
           ),
           _ProfileDetailRow(
             icon: Icons.badge_outlined,

@@ -1,6 +1,7 @@
 import 'package:e_presensimobile/features/dashboard/views/dashboard_karyawan.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_manager.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pengawas.dart';
+import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -35,9 +36,12 @@ Future<void> _expectTabPage(
 void main() {
   testWidgets('navbar karyawan membuka halaman setiap tab', (tester) async {
     const dashboard = DashboardKaryawan(
-      email: 'karyawan@example.com',
-      name: 'Karyawan',
-      role: 'karyawan',
+      user: UserModel(
+        id: 1,
+        email: 'karyawan@example.com',
+        name: 'Karyawan',
+        role: 'karyawan',
+      ),
     );
 
     await _expectTabPage(
@@ -72,9 +76,12 @@ void main() {
 
   testWidgets('navbar manager membuka halaman setiap tab', (tester) async {
     const dashboard = DashboardManager(
-      email: 'manager@example.com',
-      name: 'Manager',
-      role: 'manager',
+      user: UserModel(
+        id: 2,
+        email: 'manager@example.com',
+        name: 'Manager',
+        role: 'manager',
+      ),
     );
 
     await _expectTabPage(
@@ -103,9 +110,12 @@ void main() {
 
   testWidgets('navbar pengawas membuka halaman setiap tab', (tester) async {
     const dashboard = DashboardPengawas(
-      email: 'pengawas@example.com',
-      name: 'Pengawas',
-      role: 'pengawas',
+      user: UserModel(
+        id: 3,
+        email: 'pengawas@example.com',
+        name: 'Pengawas',
+        role: 'pengawas',
+      ),
     );
 
     await _expectTabPage(

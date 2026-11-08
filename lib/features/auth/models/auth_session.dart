@@ -2,7 +2,7 @@ import 'package:e_presensimobile/shared/models/user_model.dart';
 
 class AuthSession {
   final UserModel user;
-  final String? token;
+  final String token;
 
   const AuthSession({required this.user, required this.token});
 

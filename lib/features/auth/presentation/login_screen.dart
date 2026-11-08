@@ -54,12 +54,15 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final rememberEmail = _rememberMe;
     setState(() => _isLoading = true);
 
     try {
       final session = await _authService.login(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
+        email: email,
+        password: password,
       );
 
       if (!mounted) return;
@@ -70,18 +73,13 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      if (session.token == null) {
-        _showMessage('Server tidak mengembalikan token autentikasi.');
-        return;
-      }
-
       await _authService.saveSession(session);
       try {
         await _authService.saveRememberedEmail(
-          _rememberMe ? _emailController.text : null,
+          rememberEmail ? email : null,
         );
       } on AuthException catch (error) {
-        _showMessage(error.message);
+        if (mounted) _showMessage(error.message);
       }
 
       if (!mounted) return;
@@ -142,6 +140,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   SizedBox(height: screenHeight * 0.08),
                   TextFormField(
                     controller: _emailController,
+                    readOnly: _isLoading,
                     onChanged: (_) => _emailWasEdited = true,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
@@ -167,6 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   SizedBox(height: screenHeight * 0.02),
                   TextFormField(
                     controller: _passwordController,
+                    readOnly: _isLoading,
                     obscureText: _obscurePassword,
                     textInputAction: TextInputAction.done,
                     autofillHints: const [AutofillHints.password],
@@ -200,8 +200,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Checkbox(
                             value: _rememberMe,
-                            onChanged: (value) =>
-                                setState(() => _rememberMe = value ?? false),
+                            onChanged: _isLoading
+                                ? null
+                                : (value) => setState(
+                                    () => _rememberMe = value ?? false,
+                                  ),
                           ),
                           Text(
                             'Ingat Saya',

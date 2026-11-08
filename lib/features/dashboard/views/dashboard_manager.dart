@@ -8,21 +8,15 @@ import 'package:e_presensimobile/features/dashboard/widgets/dashboard_summary_ba
 import 'package:e_presensimobile/features/dashboard/widgets/lazy_dashboard_tab_stack.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/manager_approval_section.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/manager_summary.dart';
-import 'package:e_presensimobile/features/profile/views/profile_page.dart';
+import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
 import 'package:e_presensimobile/features/requests/views/requests_page.dart';
+import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:flutter/material.dart';
 
 class DashboardManager extends StatefulWidget {
-  final String email;
-  final String name;
-  final String role;
+  final UserModel user;
 
-  const DashboardManager({
-    super.key,
-    required this.email,
-    this.name = '',
-    required this.role,
-  });
+  const DashboardManager({super.key, required this.user});
 
   @override
   State<DashboardManager> createState() => _DashboardManagerState();
@@ -42,9 +36,8 @@ class _DashboardManagerState extends State<DashboardManager> {
     } on AuthException catch (error) {
       if (!mounted) return;
       setState(() => _isLoggingOut = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
       return;
     }
 
@@ -64,9 +57,9 @@ class _DashboardManagerState extends State<DashboardManager> {
     return CustomScrollView(
       slivers: [
         DashboardHeader(
-          email: widget.email,
-          name: widget.name,
-          role: widget.role,
+          email: widget.user.email,
+          name: widget.user.name,
+          role: widget.user.role,
         ),
         const DashboardSummaryBackdrop(child: ManagerSummary()),
         const ManagerApprovalSection(),
@@ -80,22 +73,26 @@ class _DashboardManagerState extends State<DashboardManager> {
       backgroundColor: AppColors.background,
       body: LazyDashboardTabStack(
         index: _selectedIndex,
-        cacheKey: (widget.email, widget.name, widget.role),
+        cacheKey: (
+          widget.user.id,
+          widget.user.name,
+          widget.user.email,
+          widget.user.role,
+          widget.user.profilePhoto,
+          widget.user.phoneNumber,
+          widget.user.nopek,
+          widget.user.position,
+        ),
         pageBuilders: [
           (_) => _buildHomePage(),
           (_) => const AttendancePage(),
           (_) => const RequestsPage(),
-          (_) => ProfilePage(
-            email: widget.email,
-            name: widget.name,
-            role: widget.role,
-            onLogout: _logout,
-          ),
+          (_) => ProfilePage(user: widget.user, onLogout: _logout),
         ],
       ),
       bottomNavigationBar: DashboardNavigationBar(
         currentIndex: _selectedIndex,
-        role: widget.role,
+        role: widget.user.role,
         onTap: (index) => setState(() => _selectedIndex = index),
       ),
     );

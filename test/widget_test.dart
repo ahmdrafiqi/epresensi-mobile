@@ -5,6 +5,8 @@ import 'package:e_presensimobile/features/auth/data/auth_service.dart';
 import 'package:e_presensimobile/features/auth/models/auth_session.dart';
 import 'package:e_presensimobile/features/auth/presentation/login_screen.dart';
 import 'package:e_presensimobile/features/auth/data/session_store.dart';
+import 'package:e_presensimobile/features/auth/presentation/splash_screen.dart';
+import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -51,12 +53,13 @@ Future<void> _loginAs(
       'email': 'user@example.com',
       'role': role,
     };
-    final responseBody = role == 'manager'
-        ? {'data': user, 'token': 'test-token'}
-        : {'user': user, 'token': 'test-token'};
-
     return http.Response(
-      jsonEncode(responseBody),
+      jsonEncode({
+        'status': 'success',
+        'message': 'Login berhasil.',
+        'token': 'test-token',
+        'data': user,
+      }),
       200,
       headers: {'content-type': 'application/json'},
     );
@@ -85,6 +88,122 @@ Future<void> _loginAs(
 }
 
 void main() {
+  testWidgets(
+    'splash memvalidasi sesi lalu membuka dashboard berdasarkan role',
+    (tester) async {
+      const session = AuthSession(
+        user: UserModel(
+          id: 42,
+          name: 'Pengguna Demo',
+          email: 'user@example.com',
+          role: 'karyawan',
+        ),
+        token: 'saved-token',
+      );
+      final store = _MemorySessionStore()..session = session;
+      final client = MockClient((request) async {
+        expect(request.method, 'GET');
+        expect(request.url.toString(), ApiConstants.currentUser);
+        expect(request.headers['authorization'], 'Bearer ${session.token}');
+        return http.Response(
+          jsonEncode({
+            'data': {
+              'id': 42,
+              'name': 'Pengguna Demo',
+              'email': 'user@example.com',
+              'role': 'manager',
+            },
+          }),
+          200,
+        );
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SplashScreen(
+            authService: AuthService(client: client, sessionStore: store),
+          ),
+          routes: {
+            AppRoutes.login: (_) => const Scaffold(body: Text('Halaman login')),
+            AppRoutes.dashboardManager: (_) =>
+                const Scaffold(body: Text('Halaman dashboard manager')),
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Halaman dashboard manager'), findsOneWidget);
+    },
+  );
+
+  testWidgets('splash memakai sesi tersimpan saat server tidak terjangkau', (
+    tester,
+  ) async {
+    final session = const AuthSession(
+      user: UserModel(
+        id: 42,
+        name: 'Pengguna Demo',
+        email: 'user@example.com',
+        role: 'karyawan',
+      ),
+      token: 'saved-token',
+    );
+    final store = _MemorySessionStore()..session = session;
+    final client = MockClient(
+      (_) async => throw http.ClientException('Connection refused'),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SplashScreen(
+          authService: AuthService(client: client, sessionStore: store),
+        ),
+        routes: {
+          AppRoutes.login: (_) => const Scaffold(body: Text('Halaman login')),
+          AppRoutes.dashboardKaryawan: (_) =>
+              const Scaffold(body: Text('Dashboard offline')),
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Dashboard offline'), findsOneWidget);
+    expect(store.session?.token, session.token);
+  });
+
+  testWidgets('splash menghapus sesi yang ditolak server dan membuka login', (
+    tester,
+  ) async {
+    final store = _MemorySessionStore()
+      ..session = const AuthSession(
+        user: UserModel(
+          id: 42,
+          name: 'Pengguna Demo',
+          email: 'user@example.com',
+          role: 'karyawan',
+        ),
+        token: 'revoked-token',
+      );
+    final client = MockClient(
+      (_) async => http.Response('{"message":"Unauthenticated."}', 401),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SplashScreen(
+          authService: AuthService(client: client, sessionStore: store),
+        ),
+        routes: {
+          AppRoutes.login: (_) => const Scaffold(body: Text('Halaman login')),
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Halaman login'), findsOneWidget);
+    expect(store.session, isNull);
+  });
+
   testWidgets('login mengarahkan karyawan ke dashboard berdasarkan role API', (
     tester,
   ) async {
@@ -147,7 +266,9 @@ void main() {
     final client = MockClient((_) async {
       return http.Response(
         jsonEncode({
-          'user': {
+          'status': 'success',
+          'token': 'test-token',
+          'data': {
             'id': 42,
             'name': 'Pengguna Demo',
             'email': 'user@example.com',
@@ -186,7 +307,8 @@ void main() {
     final client = MockClient((_) async {
       return http.Response(
         jsonEncode({
-          'user': {
+          'status': 'success',
+          'data': {
             'id': 42,
             'name': 'Pengguna Demo',
             'email': 'user@example.com',
@@ -214,7 +336,10 @@ void main() {
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Server tidak mengembalikan token autentikasi.'), findsOneWidget);
+    expect(
+      find.text('Server tidak mengembalikan token autentikasi yang valid.'),
+      findsOneWidget,
+    );
     expect(store.session, isNull);
   });
 }
