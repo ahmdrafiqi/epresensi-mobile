@@ -145,7 +145,7 @@ class _QuickActionButton extends StatelessWidget {
           onPressed: onTap,
           style: FilledButton.styleFrom(
             backgroundColor: AppColors.primaryRed,
-            foregroundColor: Colors.white,
+            foregroundColor: AppColors.whitePrimary,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(9),
             ),

@@ -13,7 +13,7 @@ class DashboardNavigationBar extends StatelessWidget {
     required this.role,
   });
 
-  static const _karyawanItems = [
+  static const _pekerjaItems = [
     NavigationDestination(
       icon: Icon(Icons.home_outlined),
       selectedIcon: Icon(Icons.home),
@@ -93,9 +93,9 @@ class DashboardNavigationBar extends StatelessWidget {
         return _managerItems;
       case 'pengawas':
         return _pengawasItems;
-      case 'karyawan':
+      case 'pekerja':
       default:
-        return _karyawanItems;
+        return _pekerjaItems;
     }
   }
 
@@ -105,12 +105,12 @@ class DashboardNavigationBar extends StatelessWidget {
 
     return Container(
       decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Color(0xFFE2E8F0))),
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: NavigationBarTheme(
         data: NavigationBarThemeData(
           backgroundColor: AppColors.whitePrimary,
-          indicatorColor: Color(0x1AA81A1A),
+          indicatorColor: AppColors.primaryRed.withValues(alpha: 0.1),
           elevation: 0,
           labelTextStyle: WidgetStateProperty.resolveWith(
             (states) => TextStyle(

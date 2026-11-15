@@ -156,7 +156,7 @@ class _ValidationMenuButton extends StatelessWidget {
         foregroundColor: AppColors.primaryNavy,
         backgroundColor: AppColors.card,
         alignment: Alignment.centerLeft,
-        side: const BorderSide(color: Color(0xFFEED6D6)),
+        side: const BorderSide(color: AppColors.border),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
         padding: const EdgeInsets.symmetric(horizontal: 12),
       ),
@@ -164,7 +164,7 @@ class _ValidationMenuButton extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 19,
-            backgroundColor: const Color(0xFFE5EAF8),
+            backgroundColor: AppColors.info.withValues(alpha: 0.1),
             child: Icon(icon, size: 20, color: AppColors.primaryRed),
           ),
           const SizedBox(width: 10),

@@ -38,7 +38,7 @@ class ManagerSummary extends StatelessWidget {
               Expanded(
                 child: _ManagerMetricCard(
                   icon: Icons.check_circle_outline,
-                  iconColor: Color(0xFF07516B),
+                  iconColor: AppColors.info,
                   label: 'Disetujui Hari Ini',
                   value: '8',
                 ),
@@ -71,7 +71,7 @@ class _ManagerMetricCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.card,
-        border: Border.all(color: const Color(0xFFE7B7B7)),
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -83,7 +83,7 @@ class _ManagerMetricCard extends StatelessWidget {
             label,
             style: const TextStyle(
               fontSize: 12,
-              color: Color(0xFF493B3B),
+              color: AppColors.primaryNavy,
               height: 1.2,
             ),
           ),

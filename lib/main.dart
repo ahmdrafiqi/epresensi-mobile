@@ -1,7 +1,7 @@
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/app/router/app_router.dart';
 import 'package:e_presensimobile/features/auth/presentation/login_screen.dart';
-import 'package:e_presensimobile/features/dashboard/views/dashboard_karyawan.dart';
+import 'package:e_presensimobile/features/dashboard/views/dashboard_pekerja.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_manager.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pengawas.dart';
 import 'package:flutter/material.dart';
@@ -31,7 +31,7 @@ class MyApp extends StatelessWidget {
               settings: settings,
               builder: (_) => const LoginScreen(),
             );
-          case AppRoutes.dashboardKaryawan:
+          case AppRoutes.dashboardPekerja:
           case AppRoutes.dashboardManager:
           case AppRoutes.dashboardPengawas:
             final arguments = settings.arguments;
@@ -47,7 +47,7 @@ class MyApp extends StatelessWidget {
               builder: (context) {
                 final user = arguments.user;
                 return switch (settings.name) {
-                  AppRoutes.dashboardKaryawan => DashboardKaryawan(user: user),
+                  AppRoutes.dashboardPekerja => DashboardPekerja(user: user),
                   AppRoutes.dashboardManager => DashboardManager(user: user),
                   AppRoutes.dashboardPengawas => DashboardPengawas(user: user),
                   _ => const _InvalidRoutePage(),

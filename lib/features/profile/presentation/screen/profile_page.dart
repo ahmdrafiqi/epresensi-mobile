@@ -61,7 +61,7 @@ class ProfilePage extends StatelessWidget {
                   Text(
                     'AKUN & APLIKASI',
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: const Color(0xFF725F5D),
+                      color: AppColors.textSecondary,
                       fontSize: 13,
                       fontWeight: FontWeight.w500,
                       letterSpacing: 1.2,
@@ -140,7 +140,7 @@ class _ProfileAppBar extends StatelessWidget {
       height: 56,
       decoration: const BoxDecoration(
         color: AppColors.whitePrimary,
-        border: Border(bottom: BorderSide(color: Color(0xFFF0C9C6))),
+        border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
@@ -158,7 +158,7 @@ class _ProfileAppBar extends StatelessWidget {
             tooltip: 'Notifikasi',
             icon: const Icon(
               Icons.notifications_none_outlined,
-              color: Color(0xFF725F5D),
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -280,7 +280,7 @@ class _ProfileDetails extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: AppColors.whitePrimary,
-        border: Border.all(color: const Color(0xFFF0C9C6)),
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -340,7 +340,7 @@ class _ProfileDetailRow extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: const Color(0xFFE8EEFF),
+              color: AppColors.info.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(9),
             ),
             child: Icon(icon, color: AppColors.primaryRed, size: 22),
@@ -353,7 +353,7 @@ class _ProfileDetailRow extends StatelessWidget {
                 Text(
                   label,
                   style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: const Color(0xFF725F5D), fontSize: 11),
+                      ?.copyWith(color: AppColors.textSecondary, fontSize: 11),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -399,13 +399,16 @@ class _ProfileActionTile extends StatelessWidget {
           ),
           minLeadingWidth: 24,
           contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          leading: Icon(icon, color: const Color(0xFF725F5D), size: 22),
+          leading: Icon(icon, color: AppColors.textSecondary, size: 22),
           title: Text(
             label,
             style: Theme.of(context).textTheme.bodyMedium
                 ?.copyWith(color: AppColors.primaryNavy),
           ),
-          trailing: const Icon(Icons.chevron_right, color: Color(0xFFB0A6A4)),
+          trailing: const Icon(
+            Icons.chevron_right,
+            color: AppColors.textSecondary,
+          ),
         ),
       ),
     );

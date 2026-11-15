@@ -14,7 +14,7 @@ void main() {
               DashboardHeader(
                 email: 'user@example.com',
                 name: 'Pengguna',
-                role: 'karyawan',
+                role: 'pekerja',
               ),
             ],
           ),

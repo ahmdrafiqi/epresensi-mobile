@@ -1,4 +1,5 @@
 import 'package:e_presensimobile/app/router/app_router.dart';
+import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:e_presensimobile/features/auth/data/auth_service.dart';
 import 'package:flutter/material.dart';
 
@@ -53,23 +54,22 @@ class _SplashScreenState extends State<SplashScreen> {
     if (message == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     });
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.card,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Image.asset('assets/images/logo_pertamina.png', width: 200),
             const SizedBox(height: 24),
-            const CircularProgressIndicator(color: Colors.red),
+            const CircularProgressIndicator(color: AppColors.primaryRed),
           ],
         ),
       ),

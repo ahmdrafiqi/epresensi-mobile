@@ -16,16 +16,16 @@ import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:e_presensimobile/shared/widgets/activity.dart';
 import 'package:flutter/material.dart';
 
-class DashboardKaryawan extends StatefulWidget {
+class DashboardPekerja extends StatefulWidget {
   final UserModel user;
 
-  const DashboardKaryawan({super.key, required this.user});
+  const DashboardPekerja({super.key, required this.user});
 
   @override
-  State<DashboardKaryawan> createState() => _DashboardKaryawanState();
+  State<DashboardPekerja> createState() => _DashboardPekerjaState();
 }
 
-class _DashboardKaryawanState extends State<DashboardKaryawan> {
+class _DashboardPekerjaState extends State<DashboardPekerja> {
   int _selectedIndex = 0;
   bool _isLoggingOut = false;
 

@@ -7,7 +7,7 @@ const _user = UserModel(
   id: 1,
   name: 'Budi Santoso',
   email: 'budi@example.com',
-  role: 'karyawan',
+  role: 'pekerja',
   profilePhoto: 'https://example.com/profile.jpg',
   phoneNumber: '08123456789',
   nopek: '123456',
@@ -31,7 +31,7 @@ void main() {
     expect(find.text('08123456789'), findsOneWidget);
     expect(find.text('123456'), findsOneWidget);
     expect(find.text('Staff'), findsOneWidget);
-    expect(find.text('Karyawan'), findsNWidgets(2));
+    expect(find.text('Pekerja'), findsNWidgets(2));
     expect(find.text('Ubah Password'), findsOneWidget);
     expect(find.text('Kebijakan Privasi'), findsOneWidget);
     expect(find.text('Keluar'), findsOneWidget);

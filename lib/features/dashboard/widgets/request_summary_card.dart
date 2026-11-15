@@ -22,7 +22,7 @@ class RequestSummaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.card,
-        border: Border.all(color: const Color(0xFFE8C3C3)),
+        border: Border.all(color: AppColors.border),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -31,7 +31,7 @@ class RequestSummaryCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 23,
-                backgroundColor: const Color(0xFFE8EDF5),
+                backgroundColor: AppColors.background,
                 child: Text(
                   _initials(request.employeeName),
                   style: const TextStyle(
@@ -56,7 +56,7 @@ class RequestSummaryCard extends StatelessWidget {
                       request.subtitle,
                       style: const TextStyle(
                         fontSize: 11,
-                        color: Color(0xFF675555),
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -67,7 +67,7 @@ class RequestSummaryCard extends StatelessWidget {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1, color: Color(0xFFF1E1E1)),
+            child: Divider(height: 1, color: AppColors.border),
           ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,7 +86,7 @@ class RequestSummaryCard extends StatelessWidget {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Divider(height: 1, color: Color(0xFFF1E1E1)),
+            child: Divider(height: 1, color: AppColors.border),
           ),
           if (showApprovalActions)
             Row(
@@ -157,7 +157,9 @@ class _RequestBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
-        color: isPending ? const Color(0xFFFFF4C2) : const Color(0xFFE8ECF5),
+        color: isPending
+            ? AppColors.warning.withValues(alpha: 0.12)
+            : AppColors.success.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
@@ -168,7 +170,7 @@ class _RequestBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: 9,
           fontWeight: FontWeight.bold,
-          color: isPending ? const Color(0xFF8A5100) : const Color(0xFF264477),
+          color: isPending ? AppColors.warning : AppColors.success,
         ),
       ),
     );
@@ -188,7 +190,7 @@ class _RequestDetail extends StatelessWidget {
       children: [
         Text(
           label,
-          style: const TextStyle(fontSize: 10, color: Color(0xFF675555)),
+          style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
         ),
         const SizedBox(height: 4),
         Text(

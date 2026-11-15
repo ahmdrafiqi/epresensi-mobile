@@ -9,29 +9,25 @@ class InspectorSummary extends StatelessWidget {
       icon: Icons.assignment_outlined,
       value: '12',
       label: 'Menunggu Validasi',
-      color: Color(0xFFB4232B),
-      background: Color(0xFFFFEFF0),
+      color: AppColors.primaryRed,
     ),
     _InspectorMetric(
       icon: Icons.pending_actions,
       value: '5',
       label: 'Lembur',
-      color: Color(0xFFF27516),
-      background: Color(0xFFFFF3E8),
+      color: AppColors.warning,
     ),
     _InspectorMetric(
       icon: Icons.work_outline,
       value: '3',
       label: 'Kunjungan Dinas',
-      color: Color(0xFF2875E5),
-      background: Color(0xFFEDF4FF),
+      color: AppColors.info,
     ),
     _InspectorMetric(
       icon: Icons.event_available_outlined,
       value: '4',
       label: 'Cuti & Izin',
-      color: Color(0xFF16A36A),
-      background: Color(0xFFEBFAF2),
+      color: AppColors.success,
     ),
   ];
 
@@ -79,14 +75,12 @@ class _InspectorMetric {
   final String value;
   final String label;
   final Color color;
-  final Color background;
 
   const _InspectorMetric({
     required this.icon,
     required this.value,
     required this.label,
     required this.color,
-    required this.background,
   });
 }
 
@@ -100,11 +94,11 @@ class _InspectorMetricCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(15),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x12000000),
+            color: AppColors.shadow,
             blurRadius: 10,
             offset: Offset(0, 3),
           ),
@@ -117,7 +111,7 @@ class _InspectorMetricCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(7),
             decoration: BoxDecoration(
-              color: metric.background,
+              color: metric.color.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(metric.icon, size: 19, color: metric.color),
@@ -137,7 +131,10 @@ class _InspectorMetricCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 metric.label,
-                style: const TextStyle(fontSize: 12, color: Color(0xFF493B3B)),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.primaryNavy,
+                ),
               ),
             ],
           ),

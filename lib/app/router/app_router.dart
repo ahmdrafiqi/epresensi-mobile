@@ -6,7 +6,7 @@ class ApiConstants {
 
   static String get baseUrl {
     final value = _configuredBaseUrl.isEmpty
-        ? (_isReleaseBuild ? '' : 'http://10.0.2.2:8000/api')
+        ? (_isReleaseBuild ? '' : 'https://api.sinergi.ftseisiak.com/api')
         : _configuredBaseUrl.trim();
     final uri = Uri.tryParse(value);
 
@@ -39,14 +39,14 @@ class DashboardRouteArgs {
 
 class AppRoutes {
   static const login = '/login';
-  static const dashboardKaryawan = '/dashboard-karyawan';
+  static const dashboardPekerja = '/dashboard-pekerja';
   static const dashboardManager = '/dashboard-manager';
   static const dashboardPengawas = '/dashboard-pengawas';
 
   static String? dashboardForRole(String role) {
     switch (role.trim().toLowerCase()) {
-      case 'karyawan':
-        return dashboardKaryawan;
+      case 'pekerja':
+        return dashboardPekerja;
       case 'manager':
         return dashboardManager;
       case 'pengawas':

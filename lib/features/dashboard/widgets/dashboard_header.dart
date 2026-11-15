@@ -19,7 +19,7 @@ class DashboardHeader extends StatelessWidget {
       pinned: true,
       elevation: 0,
       scrolledUnderElevation: 0,
-      surfaceTintColor: Colors.transparent,
+      surfaceTintColor: AppColors.transparent,
       backgroundColor: AppColors.primaryRed,
       toolbarHeight: 100,
       leadingWidth: 64,

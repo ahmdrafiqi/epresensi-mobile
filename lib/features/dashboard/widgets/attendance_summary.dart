@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:e_presensimobile/shared/widgets/stat_card.dart';
 import 'package:flutter/material.dart';
 
@@ -16,7 +17,7 @@ class AttendanceSummary extends StatelessWidget {
             child: Text(
               'DATA CONTOH',
               style: TextStyle(
-                color: Colors.white,
+                color: AppColors.whitePrimary,
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 letterSpacing: 1,
@@ -34,25 +35,25 @@ class AttendanceSummary extends StatelessWidget {
             children: const [
               StatCard(
                 icon: Icons.person_outline,
-                iconColor: Color(0xFFD32F2F),
+                iconColor: AppColors.primaryRed,
                 value: '98%',
                 label: 'Rasio Kehadiran',
               ),
               StatCard(
                 icon: Icons.calendar_today_outlined,
-                iconColor: Color(0xFFF57C00),
+                iconColor: AppColors.warning,
                 value: '12',
                 label: 'Sisa Cuti Tahunan',
               ),
               StatCard(
                 icon: Icons.access_time,
-                iconColor: Color(0xFF1976D2),
+                iconColor: AppColors.info,
                 value: '8.5h',
                 label: 'Total Lembur',
               ),
               StatCard(
                 icon: Icons.check_circle_outline,
-                iconColor: Color(0xFF388E3C),
+                iconColor: AppColors.success,
                 value: '07.15',
                 label: 'Absen Terakhir',
               ),

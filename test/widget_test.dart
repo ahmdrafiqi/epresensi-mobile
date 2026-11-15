@@ -71,8 +71,8 @@ Future<void> _loginAs(
         authService: AuthService(client: client, sessionStore: store),
       ),
       routes: {
-        '/dashboard-karyawan': (_) =>
-            const Scaffold(body: Text('Halaman dashboard karyawan')),
+        '/dashboard-pekerja': (_) =>
+            const Scaffold(body: Text('Halaman dashboard pekerja')),
         '/dashboard-manager': (_) =>
             const Scaffold(body: Text('Halaman dashboard manager')),
         '/dashboard-pengawas': (_) =>
@@ -96,7 +96,7 @@ void main() {
           id: 42,
           name: 'Pengguna Demo',
           email: 'user@example.com',
-          role: 'karyawan',
+          role: 'pekerja',
         ),
         token: 'saved-token',
       );
@@ -144,7 +144,7 @@ void main() {
         id: 42,
         name: 'Pengguna Demo',
         email: 'user@example.com',
-        role: 'karyawan',
+        role: 'pekerja',
       ),
       token: 'saved-token',
     );
@@ -160,7 +160,7 @@ void main() {
         ),
         routes: {
           AppRoutes.login: (_) => const Scaffold(body: Text('Halaman login')),
-          AppRoutes.dashboardKaryawan: (_) =>
+          AppRoutes.dashboardPekerja: (_) =>
               const Scaffold(body: Text('Dashboard offline')),
         },
       ),
@@ -180,7 +180,7 @@ void main() {
           id: 42,
           name: 'Pengguna Demo',
           email: 'user@example.com',
-          role: 'karyawan',
+          role: 'pekerja',
         ),
         token: 'revoked-token',
       );
@@ -204,13 +204,13 @@ void main() {
     expect(store.session, isNull);
   });
 
-  testWidgets('login mengarahkan karyawan ke dashboard berdasarkan role API', (
+  testWidgets('login mengarahkan pekerja ke dashboard berdasarkan role API', (
     tester,
   ) async {
     final store = _MemorySessionStore();
-    await _loginAs(tester, 'karyawan', store: store);
+    await _loginAs(tester, 'pekerja', store: store);
 
-    expect(find.text('Halaman dashboard karyawan'), findsOneWidget);
+    expect(find.text('Halaman dashboard pekerja'), findsOneWidget);
     expect(store.session?.token, 'test-token');
   });
 
@@ -312,7 +312,7 @@ void main() {
             'id': 42,
             'name': 'Pengguna Demo',
             'email': 'user@example.com',
-            'role': 'karyawan',
+            'role': 'pekerja',
           },
         }),
         200,

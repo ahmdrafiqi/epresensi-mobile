@@ -1,34 +1,31 @@
 import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+
 import 'activity.dart';
 
 class ActivityCard extends StatelessWidget {
   final Activity activity;
   final VoidCallback? onDetailTap;
 
-  const ActivityCard({
-    super.key,
-    required this.activity,
-    this.onDetailTap,
-  });
+  const ActivityCard({super.key, required this.activity, this.onDetailTap});
 
   @override
   Widget build(BuildContext context) {
     final Color statusColor = activity.isLate
-        ? const Color(0xFFF57C00)
-        : const Color(0xFF388E3C);
+        ? AppColors.warning
+        : AppColors.success;
     final Color statusBg = activity.isLate
-        ? const Color(0xFFFFF3E0)
-        : const Color(0xFFE8F5E9);
+        ? AppColors.warning.withValues(alpha: 0.12)
+        : AppColors.success.withValues(alpha: 0.12);
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.card,
         borderRadius: BorderRadius.circular(16),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x14000000),
+            color: AppColors.shadow,
             blurRadius: 10,
             offset: Offset(0, 3),
           ),
@@ -61,7 +58,7 @@ class ActivityCard extends StatelessWidget {
                       activity.date,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.black54,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -87,7 +84,7 @@ class ActivityCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Text(
             'LOKASI',
-            style: TextStyle(fontSize: 10, color: Colors.black45),
+            style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 2),
           Text(

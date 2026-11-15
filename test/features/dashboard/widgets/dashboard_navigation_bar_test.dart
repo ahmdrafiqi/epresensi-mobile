@@ -19,8 +19,8 @@ Widget _buildNavigationBar({
 }
 
 void main() {
-  testWidgets('karyawan melihat menu navigasi karyawan', (tester) async {
-    await tester.pumpWidget(_buildNavigationBar(role: 'karyawan'));
+  testWidgets('pekerja melihat menu navigasi pekerja', (tester) async {
+    await tester.pumpWidget(_buildNavigationBar(role: 'pekerja'));
 
     expect(find.text('Beranda'), findsOneWidget);
     expect(find.text('Presensi'), findsOneWidget);
@@ -47,7 +47,7 @@ void main() {
     var tappedIndex = -1;
     await tester.pumpWidget(
       _buildNavigationBar(
-        role: 'karyawan',
+        role: 'pekerja',
         currentIndex: 99,
         onTap: (index) => tappedIndex = index,
       ),

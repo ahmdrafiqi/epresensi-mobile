@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:e_presensimobile/shared/widgets/activity.dart';
 import 'package:e_presensimobile/shared/widgets/activity_card.dart';
 import 'package:e_presensimobile/shared/widgets/section_title.dart';
@@ -29,7 +30,7 @@ class RecentActivitySection extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
               'DATA CONTOH',
-              style: TextStyle(fontSize: 11, color: Color(0xFF757575)),
+              style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
             ),
           ),
         ),

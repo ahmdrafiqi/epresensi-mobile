@@ -36,6 +36,7 @@ class UserModel {
     final name = json['name'];
     final email = json['email'];
     final role = json['role'];
+    final normalizedRole = role is String ? role.trim().toLowerCase() : '';
     final profilePhoto = _optionalString(json, 'profile_photo');
     final phoneNumber = _optionalString(json, 'phone_number');
     final nopek = _optionalString(json, 'nopek');
@@ -47,17 +48,19 @@ class UserModel {
         role is! String ||
         name.trim().isEmpty ||
         email.trim().isEmpty ||
-        role.trim().isEmpty) {
+        normalizedRole.isEmpty) {
       throw const FormatException(
         'User response must include a valid id, name, email, and role.',
       );
     }
 
+    // Keep older API responses compatible while the app uses the current role.
+    final appRole = normalizedRole == 'karyawan' ? 'pekerja' : normalizedRole;
     return UserModel(
       id: id,
       name: name,
       email: email,
-      role: role.trim().toLowerCase(),
+      role: appRole,
       profilePhoto: profilePhoto,
       phoneNumber: phoneNumber,
       nopek: nopek,

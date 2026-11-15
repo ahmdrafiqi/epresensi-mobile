@@ -39,7 +39,7 @@ AuthSession _session() => const AuthSession(
     id: 7,
     name: 'Pengguna',
     email: 'user@example.com',
-    role: 'karyawan',
+    role: 'pekerja',
   ),
   token: 'secret-token',
 );
@@ -178,7 +178,7 @@ void main() {
       );
 
       expect(session.token, 'api-token');
-      expect(session.user.role, 'karyawan');
+      expect(session.user.role, 'pekerja');
     },
   );
 
@@ -191,7 +191,7 @@ void main() {
             'id': 7,
             'name': 'Pengguna',
             'email': 'user@example.com',
-            'role': 'karyawan',
+            'role': 'pekerja',
           },
         }),
         200,

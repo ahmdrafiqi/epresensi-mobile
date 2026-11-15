@@ -1,4 +1,5 @@
-import 'package:e_presensimobile/features/dashboard/views/dashboard_karyawan.dart';
+import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
+import 'package:e_presensimobile/features/dashboard/views/dashboard_pekerja.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_manager.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pengawas.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
@@ -9,7 +10,7 @@ Future<void> _expectTabPage(
   WidgetTester tester, {
   required Widget dashboard,
   required String destination,
-  required String pageTitle,
+  required String visibleText,
 }) async {
   await tester.pumpWidget(MaterialApp(home: dashboard));
 
@@ -21,7 +22,11 @@ Future<void> _expectTabPage(
   );
   await tester.pumpAndSettle();
 
-  expect(find.text('Ini halaman $pageTitle'), findsOneWidget);
+  if (destination == 'Presensi') {
+    expect(find.byType(AttendancePage), findsOneWidget);
+  } else {
+    expect(find.text(visibleText), findsOneWidget);
+  }
 
   await tester.tap(
     find.descendant(
@@ -34,13 +39,13 @@ Future<void> _expectTabPage(
 }
 
 void main() {
-  testWidgets('navbar karyawan membuka halaman setiap tab', (tester) async {
-    const dashboard = DashboardKaryawan(
+  testWidgets('navbar pekerja membuka halaman setiap tab', (tester) async {
+    const dashboard = DashboardPekerja(
       user: UserModel(
         id: 1,
-        email: 'karyawan@example.com',
-        name: 'Karyawan',
-        role: 'karyawan',
+        email: 'pekerja@example.com',
+        name: 'Pekerja',
+        role: 'pekerja',
       ),
     );
 
@@ -48,19 +53,19 @@ void main() {
       tester,
       dashboard: dashboard,
       destination: 'Presensi',
-      pageTitle: 'Presensi',
+      visibleText: 'Verifikasi Wajah',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Pengajuan',
-      pageTitle: 'Pengajuan',
+      visibleText: 'Ini halaman Pengajuan',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Riwayat',
-      pageTitle: 'Riwayat',
+      visibleText: 'Ini halaman Riwayat',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));
@@ -88,13 +93,13 @@ void main() {
       tester,
       dashboard: dashboard,
       destination: 'Presensi',
-      pageTitle: 'Presensi',
+      visibleText: 'Verifikasi Wajah',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Pengajuan',
-      pageTitle: 'Pengajuan',
+      visibleText: 'Ini halaman Pengajuan',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));
@@ -122,13 +127,13 @@ void main() {
       tester,
       dashboard: dashboard,
       destination: 'Presensi',
-      pageTitle: 'Presensi',
+      visibleText: 'Verifikasi Wajah',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Approval',
-      pageTitle: 'Approval',
+      visibleText: 'Ini halaman Approval',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));

@@ -10,22 +10,22 @@ void main() {
       'role': 'karyawan',
       'profile_photo': 'https://example.com/profile.jpg',
       'phone_number': '08123456789',
-      'nip_nik': '123456789',
+      'nopek': '123456789',
       'position': 'Staff',
     });
 
     expect(user.profilePhoto, 'https://example.com/profile.jpg');
     expect(user.phoneNumber, '08123456789');
-    expect(user.nipNik, '123456789');
+    expect(user.nopek, '123456789');
     expect(user.position, 'Staff');
     expect(user.toJson(), {
       'id': 7,
       'name': 'Pengguna',
       'email': 'user@example.com',
-      'role': 'karyawan',
+      'role': 'pekerja',
       'profile_photo': 'https://example.com/profile.jpg',
       'phone_number': '08123456789',
-      'nip_nik': '123456789',
+      'nopek': '123456789',
       'position': 'Staff',
     });
   });
@@ -35,12 +35,12 @@ void main() {
       'id': 7,
       'name': 'Pengguna',
       'email': 'user@example.com',
-      'role': 'karyawan',
+      'role': 'pekerja',
     });
 
     expect(user.profilePhoto, isNull);
     expect(user.phoneNumber, isNull);
-    expect(user.nipNik, isNull);
+    expect(user.nopek, isNull);
     expect(user.position, isNull);
   });
 }

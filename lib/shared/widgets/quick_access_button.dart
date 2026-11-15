@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
 class QuickAccessButton extends StatelessWidget {
@@ -15,10 +16,10 @@ class QuickAccessButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: AppColors.card,
       borderRadius: BorderRadius.circular(14),
       elevation: 1.5,
-      shadowColor: Colors.black26,
+      shadowColor: AppColors.shadow,
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
         onTap: onTap,
@@ -28,11 +29,11 @@ class QuickAccessButton extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE8EAF6),
+                decoration: BoxDecoration(
+                  color: AppColors.info.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 20, color: const Color(0xFF3949AB)),
+                child: Icon(icon, size: 20, color: AppColors.info),
               ),
               const SizedBox(width: 10),
               Expanded(
