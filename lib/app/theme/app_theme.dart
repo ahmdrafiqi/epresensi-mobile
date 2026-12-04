@@ -11,6 +11,16 @@ class AppTheme {
       fontFamily: 'Inter',
 
       colorScheme: ColorScheme.fromSeed(seedColor: AppColors.primaryRed),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.iOS: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.linux: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.macOS: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.windows: _SlideFadePageTransitionsBuilder(),
+          TargetPlatform.fuchsia: _SlideFadePageTransitionsBuilder(),
+        },
+      ),
 
       textTheme: const TextTheme(
         headlineLarge: AppTextStyles.h1,
@@ -37,6 +47,32 @@ class AppTheme {
 
       inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    );
+  }
+}
+
+class _SlideFadePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _SlideFadePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final transition = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+
+    return FadeTransition(
+      opacity: transition,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.1),
+          end: Offset.zero,
+        ).animate(transition),
+        child: child,
       ),
     );
   }

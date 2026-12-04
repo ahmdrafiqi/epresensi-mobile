@@ -1,5 +1,8 @@
 import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'package:e_presensimobile/features/notifications/widgets/notification_header_button.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
+import 'package:e_presensimobile/shared/widgets/app_page_header.dart';
+import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -26,6 +29,9 @@ class ProfilePage extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            ),
             child: const Text('Tutup'),
           ),
         ],
@@ -35,30 +41,39 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Column(
-        children: [
-          _ProfileAppBar(
-            onNotificationsTap: () =>
-                _showUnavailableMessage(context, 'Notifikasi'),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _ProfileIdentity(
-                    name: _displayName,
-                    role: _displayRole,
-                    profilePhoto: user.profilePhoto,
-                    onEditPhoto: () =>
-                        _showUnavailableMessage(context, 'Ubah foto profil'),
-                  ),
-                  const SizedBox(height: 24),
-                  _ProfileDetails(user: user, role: _displayRole),
-                  const SizedBox(height: 24),
-                  Text(
+    return CustomScrollView(
+      slivers: [
+        AppPageHeader(
+          key: const ValueKey('profile-header'),
+          title: 'Profile',
+          centerTitle: true,
+          actions: const [
+            Padding(
+              padding: EdgeInsets.only(right: 16),
+              child: NotificationHeaderButton(),
+            ),
+          ],
+        ),
+        SliverToBoxAdapter(
+          child: SafeArea(
+            top: false,
+            child: StaggeredEntranceList(
+              spacingAfter: const [24, 24, 8, 12, 24, 32],
+              children: [
+                _ProfileIdentity(
+                  name: _displayName,
+                  role: _displayRole,
+                  profilePhoto: user.profilePhoto,
+                  onEditPhoto: () =>
+                      _showUnavailableMessage(context, 'Ubah foto profil'),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _ProfileDetails(user: user, role: _displayRole),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(
                     'AKUN & APLIKASI',
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: AppColors.textSecondary,
@@ -67,51 +82,78 @@ class ProfilePage extends StatelessWidget {
                       letterSpacing: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  _ProfileActionTile(
-                    icon: Icons.lock_reset_outlined,
-                    label: 'Ubah Password',
-                    onTap: () =>
-                        _showUnavailableMessage(context, 'Ubah Password'),
-                  ),
-                  _ProfileActionTile(
-                    icon: Icons.history,
-                    label: 'Riwayat Login',
-                    onTap: () =>
-                        _showUnavailableMessage(context, 'Riwayat Login'),
-                  ),
-                  _ProfileActionTile(
-                    icon: Icons.support_agent_outlined,
-                    label: 'Pusat Bantuan',
-                    onTap: () =>
-                        _showUnavailableMessage(context, 'Pusat Bantuan'),
-                  ),
-                  _ProfileActionTile(
-                    icon: Icons.info_outline,
-                    label: 'Tentang Aplikasi',
-                    onTap: () =>
-                        _showUnavailableMessage(context, 'Tentang Aplikasi'),
-                  ),
-                  _ProfileActionTile(
-                    icon: Icons.policy_outlined,
-                    label: 'Kebijakan Privasi',
-                    onTap: () =>
-                        _showUnavailableMessage(context, 'Kebijakan Privasi'),
-                  ),
-                  const SizedBox(height: 24),
-                  OutlinedButton.icon(
-                    onPressed: onLogout,
-                    icon: const Icon(Icons.logout),
-                    label: const Text('Keluar'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.primaryRed,
-                      side: const BorderSide(
-                        color: AppColors.primaryRed,
-                        width: 1.5,
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _ProfileActionGroup(
+                    children: [
+                      _ProfileActionTile(
+                        icon: Icons.lock_reset_outlined,
+                        label: 'Ubah Password',
+                        onTap: () =>
+                            _showUnavailableMessage(context, 'Ubah Password'),
                       ),
+                      const _ProfileMenuDivider(),
+                      _ProfileActionTile(
+                        icon: Icons.history,
+                        label: 'Riwayat Login',
+                        onTap: () =>
+                            _showUnavailableMessage(context, 'Riwayat Login'),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _ProfileActionGroup(
+                    children: [
+                      _ProfileActionTile(
+                        icon: Icons.support_agent_outlined,
+                        label: 'Pusat Bantuan',
+                        onTap: () =>
+                            _showUnavailableMessage(context, 'Pusat Bantuan'),
+                      ),
+                      const _ProfileMenuDivider(),
+                      _ProfileActionTile(
+                        icon: Icons.info_outline,
+                        label: 'Tentang Aplikasi',
+                        onTap: () => _showUnavailableMessage(
+                          context,
+                          'Tentang Aplikasi',
+                        ),
+                      ),
+                      const _ProfileMenuDivider(),
+                      _ProfileActionTile(
+                        icon: Icons.policy_outlined,
+                        label: 'Kebijakan Privasi',
+                        onTap: () => _showUnavailableMessage(
+                          context,
+                          'Kebijakan Privasi',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: FilledButton.icon(
+                    onPressed: onLogout,
+                    icon: const Icon(Icons.logout_rounded, size: 20),
+                    label: const Text('Keluar'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primaryRed.withValues(
+                        alpha: 0.1,
+                      ),
+                      foregroundColor: AppColors.primaryRed,
                       minimumSize: const Size.fromHeight(48),
+                      elevation: 0,
+                      shadowColor: AppColors.transparent,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
                       ),
                       textStyle: const TextStyle(
                         fontSize: 14,
@@ -119,50 +161,12 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProfileAppBar extends StatelessWidget {
-  final VoidCallback onNotificationsTap;
-
-  const _ProfileAppBar({required this.onNotificationsTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 56,
-      decoration: const BoxDecoration(
-        color: AppColors.whitePrimary,
-        border: Border(bottom: BorderSide(color: AppColors.border)),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 16),
-          Text(
-            'Profile',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: AppColors.primaryNavy,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const Spacer(),
-          IconButton(
-            onPressed: onNotificationsTap,
-            tooltip: 'Notifikasi',
-            icon: const Icon(
-              Icons.notifications_none_outlined,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -188,63 +192,97 @@ class _ProfileIdentity extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Container(
-              padding: const EdgeInsets.all(4),
+              width: double.infinity,
+              height: 80,
+              key: const ValueKey('profile-identity-backdrop'),
               decoration: const BoxDecoration(
-                color: AppColors.whitePrimary,
-                shape: BoxShape.circle,
-              ),
-              child: CircleAvatar(
-                radius: 54,
-                backgroundColor: AppColors.background,
-                child: ClipOval(
-                  child: profilePhoto == null
-                      ? Image.asset(
-                          'assets/images/profile.jpg',
-                          width: 108,
-                          height: 108,
-                          fit: BoxFit.cover,
-                        )
-                      : Image.network(
-                          profilePhoto!,
-                          width: 108,
-                          height: 108,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              Image.asset(
-                                'assets/images/profile.jpg',
-                                width: 108,
-                                height: 108,
-                                fit: BoxFit.cover,
-                              ),
-                        ),
+                color: AppColors.primaryRed,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(24),
+                  bottomRight: Radius.circular(24),
                 ),
               ),
             ),
             Positioned(
+              top: 32,
+              left: 0,
               right: 0,
-              bottom: 0,
-              child: Material(
-                color: AppColors.primaryRed,
-                shape: const CircleBorder(),
-                child: IconButton(
-                  onPressed: onEditPhoto,
-                  tooltip: 'Ubah foto profil',
-                  constraints: const BoxConstraints.tightFor(
-                    width: 34,
-                    height: 34,
-                  ),
-                  padding: EdgeInsets.zero,
-                  icon: const Icon(
-                    Icons.edit_outlined,
-                    color: AppColors.whitePrimary,
-                    size: 17,
-                  ),
+              child: Center(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: AppColors.whitePrimary,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.black.withValues(alpha: 0.12),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: profilePhoto == null
+                            ? Image.asset(
+                                'assets/images/profile.jpg',
+                                width: 108,
+                                height: 108,
+                                fit: BoxFit.cover,
+                              )
+                            : Image.network(
+                                profilePhoto!,
+                                width: 108,
+                                height: 108,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    Image.asset(
+                                      'assets/images/profile.jpg',
+                                      width: 108,
+                                      height: 108,
+                                      fit: BoxFit.cover,
+                                    ),
+                              ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          color: AppColors.whitePrimary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Material(
+                          color: AppColors.primaryRed,
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            onPressed: onEditPhoto,
+                            tooltip: 'Ubah foto profil',
+                            constraints: const BoxConstraints.tightFor(
+                              width: 44,
+                              height: 44,
+                            ),
+                            padding: const EdgeInsets.all(12),
+                            icon: const Icon(
+                              Icons.edit_outlined,
+                              color: AppColors.whitePrimary,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 68),
         Text(
           name,
           maxLines: 2,
@@ -255,12 +293,19 @@ class _ProfileIdentity extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          role,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: AppColors.primaryRed,
-            fontWeight: FontWeight.w600,
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: AppColors.primaryRed.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            role,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: AppColors.primaryRed,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],
@@ -277,11 +322,17 @@ class _ProfileDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.whitePrimary,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         children: [
@@ -290,26 +341,29 @@ class _ProfileDetails extends StatelessWidget {
             label: 'Email',
             value: user.email,
           ),
+          const _ProfileDetailDivider(),
           _ProfileDetailRow(
             icon: Icons.phone_android_outlined,
             label: 'Nomor HP',
             value: user.phoneNumber ?? 'Belum tersedia',
           ),
+          const _ProfileDetailDivider(),
           _ProfileDetailRow(
             icon: Icons.badge_outlined,
             label: 'Nopek',
             value: user.nopek ?? 'Belum tersedia',
           ),
+          const _ProfileDetailDivider(),
           _ProfileDetailRow(
             icon: Icons.work_outline,
             label: 'Jabatan',
             value: user.position ?? 'Belum tersedia',
           ),
+          const _ProfileDetailDivider(),
           _ProfileDetailRow(
-            icon: Icons.badge_outlined,
+            icon: Icons.admin_panel_settings_outlined,
             label: 'Peran Akun',
             value: role,
-            isLast: true,
           ),
         ],
       ),
@@ -321,31 +375,30 @@ class _ProfileDetailRow extends StatelessWidget {
   final IconData icon;
   final String label;
   final String value;
-  final bool isLast;
 
   const _ProfileDetailRow({
     required this.icon,
     required this.label,
     required this.value,
-    this.isLast = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isUnavailable = value == 'Belum tersedia';
     return Padding(
-      padding: EdgeInsets.only(bottom: isLast ? 0 : 10),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           Container(
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppColors.info.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(9),
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(8),
             ),
             child: Icon(icon, color: AppColors.primaryRed, size: 22),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,14 +408,19 @@ class _ProfileDetailRow extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: AppColors.textSecondary, fontSize: 11),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 8),
                 Text(
                   value,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.primaryNavy,
-                    fontWeight: FontWeight.w500,
+                    color: isUnavailable
+                        ? AppColors.textSecondary
+                        : AppColors.primaryNavy,
+                    fontStyle: isUnavailable ? FontStyle.italic : null,
+                    fontWeight: isUnavailable
+                        ? FontWeight.w400
+                        : FontWeight.w500,
                   ),
                 ),
               ],
@@ -370,6 +428,65 @@ class _ProfileDetailRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _ProfileDetailDivider extends StatelessWidget {
+  const _ProfileDetailDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Divider(
+      height: 24,
+      thickness: 1,
+      indent: 52,
+      color: AppColors.background,
+    );
+  }
+}
+
+class _ProfileActionGroup extends StatelessWidget {
+  final List<Widget> children;
+
+  const _ProfileActionGroup({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.whitePrimary,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Material(
+          color: AppColors.whitePrimary,
+          child: Column(children: children),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileMenuDivider extends StatelessWidget {
+  const _ProfileMenuDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Divider(
+      height: 1,
+      thickness: 1,
+      indent: 68,
+      endIndent: 16,
+      color: AppColors.background,
     );
   }
 }
@@ -387,29 +504,32 @@ class _ProfileActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Material(
-        color: AppColors.whitePrimary,
-        borderRadius: BorderRadius.circular(12),
-        child: ListTile(
-          onTap: onTap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          minLeadingWidth: 24,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-          leading: Icon(icon, color: AppColors.textSecondary, size: 22),
-          title: Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: AppColors.primaryNavy),
-          ),
-          trailing: const Icon(
-            Icons.chevron_right,
-            color: AppColors.textSecondary,
-          ),
+    return ListTile(
+      onTap: onTap,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      minLeadingWidth: 40,
+      horizontalTitleGap: 12,
+      minVerticalPadding: 14,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      leading: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(8),
         ),
+        child: Icon(icon, color: AppColors.textSecondary, size: 22),
+      ),
+      title: Text(
+        label,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: AppColors.primaryNavy,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: AppColors.textSecondary,
       ),
     );
   }

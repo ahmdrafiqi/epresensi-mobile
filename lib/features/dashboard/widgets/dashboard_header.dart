@@ -1,4 +1,7 @@
 import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'package:e_presensimobile/app/router/app_page_route.dart';
+import 'package:e_presensimobile/features/notifications/views/notifications_page.dart';
+import 'package:e_presensimobile/shared/widgets/app_page_header.dart';
 import 'package:flutter/material.dart';
 
 class DashboardHeader extends StatelessWidget {
@@ -15,50 +18,24 @@ class DashboardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SliverAppBar(
-      pinned: true,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      surfaceTintColor: AppColors.transparent,
-      backgroundColor: AppColors.primaryRed,
+    return AppPageHeader(
+      eyebrow: 'Selamat Datang,',
+      title: name.isEmpty ? email : name,
+      subtitle: role.toUpperCase(),
       toolbarHeight: 100,
-      leadingWidth: 64,
       leading: const Padding(
         padding: EdgeInsets.only(left: 16),
         child: CircleAvatar(
           backgroundImage: AssetImage('assets/images/profile.jpg'),
         ),
       ),
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'Selamat Datang,',
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: AppColors.whitePrimary),
-          ),
-          Text(
-            name.isEmpty ? email : name,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              color: AppColors.whitePrimary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          Text(
-            role.toUpperCase(),
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: AppColors.whitePrimary),
-          ),
-        ],
-      ),
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 16),
           child: IconButton(
             onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Notifikasi belum tersedia.')),
+              Navigator.of(context).push<void>(
+                AppPageRoute<void>(builder: (_) => const NotificationsPage()),
               );
             },
             icon: const Icon(

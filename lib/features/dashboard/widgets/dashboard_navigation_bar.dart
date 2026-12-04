@@ -58,6 +58,11 @@ class DashboardNavigationBar extends StatelessWidget {
       label: 'Pengajuan',
     ),
     NavigationDestination(
+      icon: Icon(Icons.history),
+      selectedIcon: Icon(Icons.history),
+      label: 'Riwayat',
+    ),
+    NavigationDestination(
       icon: Icon(Icons.person_outline),
       selectedIcon: Icon(Icons.person),
       label: 'Profil',
@@ -79,6 +84,11 @@ class DashboardNavigationBar extends StatelessWidget {
       icon: Icon(Icons.fact_check_outlined),
       selectedIcon: Icon(Icons.fact_check),
       label: 'Approval',
+    ),
+    NavigationDestination(
+      icon: Icon(Icons.history),
+      selectedIcon: Icon(Icons.history),
+      label: 'Riwayat',
     ),
     NavigationDestination(
       icon: Icon(Icons.person_outline),

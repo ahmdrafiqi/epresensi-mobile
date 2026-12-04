@@ -33,11 +33,13 @@ void main() {
     await tester.pumpWidget(_buildNavigationBar(role: 'manager'));
 
     expect(find.text('Pengajuan'), findsOneWidget);
+    expect(find.text('Riwayat'), findsOneWidget);
     expect(find.text('Approval'), findsNothing);
 
     await tester.pumpWidget(_buildNavigationBar(role: ' PENGAWAS '));
 
     expect(find.text('Approval'), findsOneWidget);
+    expect(find.text('Riwayat'), findsOneWidget);
     expect(find.text('Pengajuan'), findsNothing);
   });
 

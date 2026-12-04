@@ -7,6 +7,14 @@ class AppColors {
   static const Color warning = Color(0xFFF59E0B);
   static const Color info = Color(0xFF3B82F6);
 
+  static const Color attendanceOrange = Color(0xFFF97316);
+  static const Color attendanceOrangeSoft = Color(0xFFFFEDD5);
+  static const Color leaveGreen = Color(0xFF16A34A);
+  static const Color leaveGreenSoft = Color(0xFFDCFCE7);
+  static const Color overtimeBlue = Color(0xFF2563EB);
+  static const Color overtimeBlueSoft = Color(0xFFDBEAFE);
+  static const Color historyRedSoft = Color(0xFFFEE2E2);
+
   static const Color background = Color(0xFFF8FAFC);
   static const Color card = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFF64748B);

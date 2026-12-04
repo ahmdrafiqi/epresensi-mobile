@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('header menampilkan notifikasi dan tidak melakukan logout', (
+  testWidgets('header membuka halaman notifikasi dan tidak melakukan logout', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -26,8 +26,9 @@ void main() {
     expect(find.byIcon(Icons.logout), findsNothing);
 
     await tester.tap(find.byTooltip('Notifikasi'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.text('Notifikasi belum tersedia.'), findsOneWidget);
+    expect(find.text('Notifikasi'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
   });
 }

@@ -1,5 +1,6 @@
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/app/router/app_router.dart';
+import 'package:e_presensimobile/app/router/app_page_route.dart';
 import 'package:e_presensimobile/features/auth/presentation/login_screen.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pekerja.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_manager.dart';
@@ -27,7 +28,7 @@ class MyApp extends StatelessWidget {
       onGenerateRoute: (settings) {
         switch (settings.name) {
           case AppRoutes.login:
-            return MaterialPageRoute<void>(
+            return AppPageRoute<void>(
               settings: settings,
               builder: (_) => const LoginScreen(),
             );
@@ -36,13 +37,13 @@ class MyApp extends StatelessWidget {
           case AppRoutes.dashboardPengawas:
             final arguments = settings.arguments;
             if (arguments is! DashboardRouteArgs) {
-              return MaterialPageRoute<void>(
+              return AppPageRoute<void>(
                 settings: settings,
                 builder: (_) => const _InvalidRoutePage(),
               );
             }
 
-            return MaterialPageRoute(
+            return AppPageRoute(
               settings: settings,
               builder: (context) {
                 final user = arguments.user;

@@ -5,12 +5,15 @@ import 'package:e_presensimobile/features/auth/data/auth_service.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_header.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_summary_backdrop.dart';
+import 'package:e_presensimobile/features/dashboard/widgets/attendance_breakdown_chart.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/lazy_dashboard_tab_stack.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/manager_approval_section.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/manager_summary.dart';
+import 'package:e_presensimobile/features/history/views/history_page.dart';
 import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
-import 'package:e_presensimobile/features/requests/views/requests_page.dart';
+import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
+import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 
 class DashboardManager extends StatefulWidget {
@@ -61,8 +64,16 @@ class _DashboardManagerState extends State<DashboardManager> {
           name: widget.user.name,
           role: widget.user.role,
         ),
-        const DashboardSummaryBackdrop(child: ManagerSummary()),
-        const ManagerApprovalSection(),
+        const SliverToBoxAdapter(
+          child: StaggeredEntranceList(
+            children: [
+              DashboardSummaryBackdrop(child: ManagerSummary()),
+              ManagerQuickAccessSection(),
+              AttendanceBreakdownChart(),
+              ManagerApprovalSection(),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -86,7 +97,8 @@ class _DashboardManagerState extends State<DashboardManager> {
         pageBuilders: [
           (_) => _buildHomePage(),
           (_) => const AttendancePage(),
-          (_) => const RequestsPage(),
+          (_) => const SubmissionPage(),
+          (_) => const HistoryPage(),
           (_) => ProfilePage(user: widget.user, onLogout: _logout),
         ],
       ),

@@ -1,35 +1,67 @@
 import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:e_presensimobile/features/dashboard/models/dashboard_request.dart';
+import 'package:e_presensimobile/features/dashboard/widgets/dashboard_section_state.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/request_summary_card.dart';
+import 'package:e_presensimobile/shared/widgets/quick_access_button.dart';
 import 'package:e_presensimobile/shared/widgets/section_title.dart';
 import 'package:flutter/material.dart';
 
-class ManagerApprovalSection extends StatelessWidget {
-  const ManagerApprovalSection({super.key});
+class ManagerQuickAccessSection extends StatelessWidget {
+  const ManagerQuickAccessSection({super.key});
 
-  static const _requests = [
-    DashboardRequest(
-      employeeName: 'Adi Saputra',
-      subtitle: 'Analis Distribusi',
-      type: 'Cuti Tahunan',
-      date: '24 - 26 Okt 2023',
-      badge: 'VERIFIED LEVEL 1',
-    ),
-    DashboardRequest(
-      employeeName: 'Siti Aminah',
-      subtitle: 'Admin Operasional',
-      type: 'Izin Sakit',
-      date: '25 Okt 2023',
-      badge: 'VERIFIED LEVEL 1',
-    ),
-    DashboardRequest(
-      employeeName: 'Budi Hartono',
-      subtitle: 'Senior Technician',
-      type: 'Dinas Luar',
-      date: '27 - 30 Okt 2023',
-      badge: 'VERIFIED LEVEL 1',
-    ),
-  ];
+  void _showNotConnected(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Approval belum terhubung ke server.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        const SectionTitle(title: 'Akses Cepat'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: QuickAccessButton(
+                  icon: Icons.event_available_outlined,
+                  label: 'Approval Cuti',
+                  iconColor: AppColors.leaveGreen,
+                  iconBackgroundColor: AppColors.leaveGreenSoft,
+                  onTap: () => _showNotConnected(context),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: QuickAccessButton(
+                  icon: Icons.verified_outlined,
+                  label: 'Approval Izin',
+                  iconColor: AppColors.primaryRed,
+                  iconBackgroundColor: AppColors.historyRedSoft,
+                  onTap: () => _showNotConnected(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ManagerApprovalSection extends StatelessWidget {
+  final List<DashboardRequest> requests;
+  final DashboardSectionStatus? status;
+  final VoidCallback? onRetry;
+
+  const ManagerApprovalSection({
+    super.key,
+    this.requests = const [],
+    this.status,
+    this.onRetry,
+  });
 
   void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
@@ -38,77 +70,63 @@ class ManagerApprovalSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Row(
+    final contentStatus =
+        status ?? (requests.isEmpty ? DashboardSectionStatus.empty : null);
+
+    return Column(
+      children: [
+        SectionTitle(
+          title: 'Daftar Menunggu Persetujuan',
+          actionLabel: requests.isEmpty ? null : 'Lihat Semua',
+          onActionTap: requests.isEmpty
+              ? null
+              : () => _showMessage(
+                  context,
+                  'Daftar pengajuan belum terhubung ke server.',
+                ),
+        ),
+        if (contentStatus != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: DashboardSectionState(
+              status: contentStatus,
+              title: switch (contentStatus) {
+                DashboardSectionStatus.loading => 'Memuat daftar persetujuan',
+                DashboardSectionStatus.empty => 'Tidak ada pengajuan menunggu',
+                DashboardSectionStatus.error =>
+                  'Daftar persetujuan gagal dimuat',
+              },
+              message: switch (contentStatus) {
+                DashboardSectionStatus.loading => 'Mohon tunggu sebentar.',
+                DashboardSectionStatus.empty =>
+                  'Pengajuan yang perlu ditinjau akan tampil di sini.',
+                DashboardSectionStatus.error =>
+                  'Periksa koneksi, lalu coba muat ulang data.',
+              },
+              onRetry: onRetry,
+            ),
+          ),
+        if (contentStatus == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+            child: Column(
               children: [
-                const Expanded(
-                  child: Text(
-                    'Aksi Cepat',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primaryNavy,
+                for (var index = 0; index < requests.length; index++) ...[
+                  if (index > 0) const SizedBox(height: 12),
+                  RequestSummaryCard(
+                    request: requests[index],
+                    showApprovalActions: true,
+                    onDetailTap: () =>
+                        _showRequestDetails(context, requests[index]),
+                    onApproveTap: () => _showMessage(
+                      context,
+                      'Approval belum terhubung ke server.',
                     ),
                   ),
-                ),
-                _QuickActionButton(
-                  label: 'Approve Cuti',
-                  onTap: () => _showMessage(
-                    context,
-                    'Approval belum terhubung ke server; data contoh.',
-                  ),
-                ),
-                const SizedBox(width: 12),
-                _QuickActionButton(
-                  label: 'Approve Izin',
-                  onTap: () => _showMessage(
-                    context,
-                    'Approval belum terhubung ke server; data contoh.',
-                  ),
-                ),
+                ],
               ],
             ),
           ),
-        ),
-        SliverToBoxAdapter(
-          child: SectionTitle(
-            title: 'Daftar Menunggu Persetujuan',
-            actionLabel: 'Lihat Semua',
-            onActionTap: () => _showMessage(
-              context,
-              'Daftar pengajuan belum terhubung ke server.',
-            ),
-          ),
-        ),
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              'DATA CONTOH — bukan data server',
-              style: TextStyle(fontSize: 11, color: AppColors.primaryNavy),
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-          sliver: SliverList.separated(
-            itemCount: _requests.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 14),
-            itemBuilder: (context, index) => RequestSummaryCard(
-              request: _requests[index],
-              showApprovalActions: true,
-              onDetailTap: () => _showRequestDetails(context, _requests[index]),
-              onApproveTap: () => _showMessage(
-                context,
-                'Pengajuan belum diubah. Approval belum terhubung ke server.',
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -122,36 +140,12 @@ class ManagerApprovalSection extends StatelessWidget {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            ),
             child: const Text('Tutup'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _QuickActionButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onTap;
-
-  const _QuickActionButton({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: SizedBox(
-        height: 54,
-        child: FilledButton(
-          onPressed: onTap,
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.primaryRed,
-            foregroundColor: AppColors.whitePrimary,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(9),
-            ),
-          ),
-          child: Text(label, textAlign: TextAlign.center),
-        ),
       ),
     );
   }

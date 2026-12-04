@@ -11,9 +11,9 @@ import 'package:e_presensimobile/features/dashboard/widgets/quick_access_section
 import 'package:e_presensimobile/features/dashboard/widgets/recent_activity_section.dart';
 import 'package:e_presensimobile/features/history/views/history_page.dart';
 import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
-import 'package:e_presensimobile/features/requests/views/requests_page.dart';
+import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
-import 'package:e_presensimobile/shared/widgets/activity.dart';
+import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 
 class DashboardPekerja extends StatefulWidget {
@@ -28,21 +28,6 @@ class DashboardPekerja extends StatefulWidget {
 class _DashboardPekerjaState extends State<DashboardPekerja> {
   int _selectedIndex = 0;
   bool _isLoggingOut = false;
-
-  static const _activities = [
-    Activity(
-      title: 'Absensi Masuk Berhasil',
-      date: '24 Mei 2024 • 07:15 WIB',
-      location: 'Kantor Pusat (Head Office)',
-      isLate: false,
-    ),
-    Activity(
-      title: 'Absensi Masuk Terlambat',
-      date: '23 Mei 2024 • 08:05 WIB',
-      location: 'Kantor Pusat (Head Office)',
-      isLate: true,
-    ),
-  ];
 
   Future<void> _logout() async {
     if (_isLoggingOut) return;
@@ -79,14 +64,22 @@ class _DashboardPekerjaState extends State<DashboardPekerja> {
           name: widget.user.name,
           role: widget.user.role,
         ),
-        const DashboardSummaryBackdrop(child: AttendanceSummary()),
-        QuickAccessSection(
-          onNavigateToAttendance: () => setState(() => _selectedIndex = 1),
-          onNavigateToRequests: () => setState(() => _selectedIndex = 2),
-        ),
-        RecentActivitySection(
-          activities: _activities,
-          onSeeAllTap: () => setState(() => _selectedIndex = 3),
+        SliverToBoxAdapter(
+          child: StaggeredEntranceList(
+            children: [
+              const DashboardSummaryBackdrop(child: AttendanceSummary()),
+              QuickAccessSection(
+                onNavigateToAttendance: () =>
+                    setState(() => _selectedIndex = 1),
+                onNavigateToRequests: () => setState(() => _selectedIndex = 2),
+                onNavigateToHistory: () => setState(() => _selectedIndex = 3),
+              ),
+              RecentActivitySection(
+                activities: const [],
+                onSeeAllTap: () => setState(() => _selectedIndex = 3),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -111,7 +104,7 @@ class _DashboardPekerjaState extends State<DashboardPekerja> {
         pageBuilders: [
           (_) => _buildHomePage(),
           (_) => const AttendancePage(),
-          (_) => const RequestsPage(),
+          (_) => const SubmissionPage(),
           (_) => const HistoryPage(),
           (_) => ProfilePage(user: widget.user, onLogout: _logout),
         ],

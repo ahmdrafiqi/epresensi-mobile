@@ -8,26 +8,22 @@ class DashboardSummaryBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SliverToBoxAdapter(
-      child: Stack(
-        children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 80,
-            child: Container(
-              decoration: const BoxDecoration(
-                color: AppColors.primaryRed,
-                borderRadius: BorderRadius.vertical(
-                  bottom: Radius.circular(24),
-                ),
-              ),
+    return Stack(
+      children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 80,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: AppColors.primaryRed,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
             ),
           ),
-          child,
-        ],
-      ),
+        ),
+        child,
+      ],
     );
   }
 }

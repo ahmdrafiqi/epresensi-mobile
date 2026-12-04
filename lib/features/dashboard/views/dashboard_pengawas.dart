@@ -6,11 +6,14 @@ import 'package:e_presensimobile/features/auth/data/auth_service.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_header.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_summary_backdrop.dart';
+import 'package:e_presensimobile/features/dashboard/widgets/attendance_breakdown_chart.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/lazy_dashboard_tab_stack.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/inspector_validation_section.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/inspector_summary.dart';
 import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
+import 'package:e_presensimobile/features/history/views/history_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
+import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 
 class DashboardPengawas extends StatefulWidget {
@@ -61,8 +64,16 @@ class _DashboardPengawasState extends State<DashboardPengawas> {
           name: widget.user.name,
           role: widget.user.role,
         ),
-        const DashboardSummaryBackdrop(child: InspectorSummary()),
-        const InspectorValidationSection(),
+        const SliverToBoxAdapter(
+          child: StaggeredEntranceList(
+            children: [
+              DashboardSummaryBackdrop(child: InspectorSummary()),
+              InspectorQuickAccessSection(),
+              AttendanceBreakdownChart(),
+              InspectorValidationSection(),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -87,6 +98,7 @@ class _DashboardPengawasState extends State<DashboardPengawas> {
           (_) => _buildHomePage(),
           (_) => const AttendancePage(),
           (_) => const ApprovalPage(),
+          (_) => const HistoryPage(),
           (_) => ProfilePage(user: widget.user, onLogout: _logout),
         ],
       ),

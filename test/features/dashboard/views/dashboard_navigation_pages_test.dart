@@ -27,6 +27,12 @@ Future<void> _expectTabPage(
   } else {
     expect(find.text(visibleText), findsOneWidget);
   }
+  if (destination == 'Pengajuan') {
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      2,
+    );
+  }
 
   await tester.tap(
     find.descendant(
@@ -59,13 +65,13 @@ void main() {
       tester,
       dashboard: dashboard,
       destination: 'Pengajuan',
-      visibleText: 'Ini halaman Pengajuan',
+      visibleText: 'Pengajuan Cuti & Izin',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Riwayat',
-      visibleText: 'Ini halaman Riwayat',
+      visibleText: 'Ringkasan absensi',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));
@@ -99,7 +105,13 @@ void main() {
       tester,
       dashboard: dashboard,
       destination: 'Pengajuan',
-      visibleText: 'Ini halaman Pengajuan',
+      visibleText: 'Pengajuan Cuti & Izin',
+    );
+    await _expectTabPage(
+      tester,
+      dashboard: dashboard,
+      destination: 'Riwayat',
+      visibleText: 'Ringkasan absensi',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));
@@ -134,6 +146,12 @@ void main() {
       dashboard: dashboard,
       destination: 'Approval',
       visibleText: 'Ini halaman Approval',
+    );
+    await _expectTabPage(
+      tester,
+      dashboard: dashboard,
+      destination: 'Riwayat',
+      visibleText: 'Ringkasan absensi',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));

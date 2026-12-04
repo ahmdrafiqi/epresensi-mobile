@@ -1,4 +1,5 @@
 import 'package:e_presensimobile/features/dashboard/widgets/lazy_dashboard_tab_stack.dart';
+import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -19,11 +20,17 @@ void main() {
               pageBuilders: [
                 (_) {
                   firstTabBuilds++;
-                  return const TextField(key: ValueKey('first-tab'));
+                  return const StaggeredEntranceList(
+                    key: ValueKey('first-entrance'),
+                    children: [TextField(key: ValueKey('first-tab'))],
+                  );
                 },
                 (_) {
                   secondTabBuilds++;
-                  return const TextField(key: ValueKey('second-tab'));
+                  return const StaggeredEntranceList(
+                    key: ValueKey('second-entrance'),
+                    children: [TextField(key: ValueKey('second-tab'))],
+                  );
                 },
               ],
             ),
@@ -44,13 +51,30 @@ void main() {
 
     expect(firstTabBuilds, 1);
     expect(secondTabBuilds, 0);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Tab 2'));
+    await tester.pump();
+    final secondTabSlide = tester.widget<SlideTransition>(
+      find.descendant(
+        of: find.byKey(const ValueKey('second-entrance')),
+        matching: find.byType(SlideTransition),
+      ),
+    );
+    expect(secondTabSlide.position.value.dy, greaterThan(0));
     await tester.pumpAndSettle();
     expect(secondTabBuilds, 1);
     await tester.enterText(find.byKey(const ValueKey('second-tab')), 'Draft');
 
     await tester.tap(find.text('Tab 1'));
+    await tester.pump();
+    final firstTabSlide = tester.widget<SlideTransition>(
+      find.descendant(
+        of: find.byKey(const ValueKey('first-entrance')),
+        matching: find.byType(SlideTransition),
+      ),
+    );
+    expect(firstTabSlide.position.value.dy, greaterThan(0));
     await tester.pumpAndSettle();
     expect(firstTabBuilds, 1);
 

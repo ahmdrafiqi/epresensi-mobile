@@ -19,11 +19,11 @@ class RequestSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.card,
         border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         children: [
@@ -40,7 +40,7 @@ class RequestSummaryCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -98,6 +98,10 @@ class RequestSummaryCard extends StatelessWidget {
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primaryRed,
                       side: const BorderSide(color: AppColors.primaryRed),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(9),
                       ),
@@ -112,6 +116,10 @@ class RequestSummaryCard extends StatelessWidget {
                     onPressed: onApproveTap,
                     style: FilledButton.styleFrom(
                       backgroundColor: AppColors.primaryRed,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(9),
                       ),
@@ -129,6 +137,10 @@ class RequestSummaryCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primaryRed,
                   side: const BorderSide(color: AppColors.primaryRed),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(9),
                   ),
@@ -155,7 +167,7 @@ class _RequestBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final isPending = label.toLowerCase().contains('menunggu');
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       decoration: BoxDecoration(
         color: isPending
             ? AppColors.warning.withValues(alpha: 0.12)
@@ -192,7 +204,7 @@ class _RequestDetail extends StatelessWidget {
           label,
           style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         Text(
           value,
           style: const TextStyle(

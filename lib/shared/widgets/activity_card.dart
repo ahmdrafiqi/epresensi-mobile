@@ -19,17 +19,10 @@ class ActivityCard extends StatelessWidget {
         : AppColors.success.withValues(alpha: 0.12);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 10,
-            offset: Offset(0, 3),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -42,7 +35,7 @@ class ActivityCard extends StatelessWidget {
                     : Icons.check_circle,
                 color: statusColor,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,7 +58,7 @@ class ActivityCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 decoration: BoxDecoration(
                   color: statusBg,
                   borderRadius: BorderRadius.circular(6),
@@ -86,7 +79,7 @@ class ActivityCard extends StatelessWidget {
             'LOKASI',
             style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 8),
           Text(
             activity.location,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
@@ -100,6 +93,10 @@ class ActivityCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primaryRed,
                   side: const BorderSide(color: AppColors.primaryRed),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
