@@ -12,14 +12,6 @@ void _useDashboardTestViewport(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-void _expectQuickAccessBeforeAttendanceChart(WidgetTester tester) {
-  final quickAccessTop = tester.getTopLeft(find.text('Akses Cepat')).dy;
-  final attendanceChartTop = tester
-      .getTopLeft(find.text('Kehadiran Karyawan'))
-      .dy;
-  expect(quickAccessTop, lessThan(attendanceChartTop));
-}
-
 void main() {
   testWidgets('pekerja dashboard shows empty states instead of sample data', (
     tester,
@@ -42,7 +34,8 @@ void main() {
     expect(find.text('Ringkasan Kehadiran'), findsOneWidget);
     expect(find.text('Rasio kehadiran'), findsOneWidget);
     expect(find.text('Sisa cuti tahunan'), findsOneWidget);
-    expect(find.text('Total lembur'), findsOneWidget);
+    expect(find.text('Lembur'), findsOneWidget);
+    expect(find.text('Kosong Sementara'), findsOneWidget);
     expect(find.text('Absensi terakhir'), findsOneWidget);
     await tester.drag(
       find.byType(CustomScrollView).first,
@@ -71,19 +64,25 @@ void main() {
 
     expect(find.text('DATA CONTOH'), findsNothing);
     expect(find.text('Siti Aminah'), findsNothing);
-    expect(find.text('Ringkasan Karyawan'), findsOneWidget);
-    expect(find.text('Menunggu validasi'), findsOneWidget);
-    expect(find.text('Lembur'), findsNWidgets(2));
-    expect(find.text('Kunjungan dinas'), findsOneWidget);
-    expect(find.text('Karyawan cuti & izin'), findsOneWidget);
-    expect(find.text('Kehadiran Karyawan'), findsOneWidget);
-    _expectQuickAccessBeforeAttendanceChart(tester);
+    // Old placeholder blocks are gone; validation is an honest notice.
+    for (final text in [
+      'Ringkasan Karyawan',
+      'Menunggu validasi',
+      'Kehadiran Karyawan',
+      'Pengajuan Terbaru',
+      'Belum ada pengajuan',
+      'Lembur',
+      'Dinas',
+      '—',
+    ]) {
+      expect(find.text(text), findsNothing, reason: text);
+    }
     await tester.drag(
       find.byType(CustomScrollView).first,
       const Offset(0, -900),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Belum ada pengajuan'), findsOneWidget);
+    expect(find.text('Validasi belum tersedia'), findsOneWidget);
   });
 
   testWidgets('manager dashboard does not show hardcoded approval records', (
@@ -105,18 +104,18 @@ void main() {
 
     expect(find.text('DATA CONTOH'), findsNothing);
     expect(find.text('Adi Saputra'), findsNothing);
-    expect(find.text('Ringkasan Karyawan'), findsOneWidget);
-    expect(find.text('Menunggu validasi'), findsOneWidget);
-    expect(find.text('Lembur'), findsOneWidget);
-    expect(find.text('Kunjungan dinas'), findsOneWidget);
-    expect(find.text('Karyawan cuti & izin'), findsOneWidget);
-    expect(find.text('Kehadiran Karyawan'), findsOneWidget);
-    _expectQuickAccessBeforeAttendanceChart(tester);
+    // Old placeholder blocks are gone; the team section is an honest notice.
+    expect(find.text('Ringkasan Karyawan'), findsNothing);
+    expect(find.text('Kehadiran Karyawan'), findsNothing);
+    expect(find.text('Approval Cuti'), findsNothing);
+    expect(find.text('Approval Izin'), findsNothing);
+    expect(find.text('—'), findsNothing);
     await tester.drag(
       find.byType(CustomScrollView).first,
       const Offset(0, -900),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Tidak ada pengajuan menunggu'), findsOneWidget);
+    expect(find.text('Persetujuan belum tersedia'), findsOneWidget);
+    expect(find.text('Tidak ada pengajuan menunggu'), findsNothing);
   });
 }

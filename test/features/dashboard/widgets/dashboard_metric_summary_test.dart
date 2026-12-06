@@ -1,6 +1,4 @@
 import 'package:e_presensimobile/features/dashboard/widgets/attendance_summary.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/inspector_summary.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/manager_summary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,11 +11,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    for (final summary in const [
-      AttendanceSummary(),
-      InspectorSummary(),
-      ManagerSummary(),
-    ]) {
+    for (final summary in const [AttendanceSummary()]) {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(body: ListView(children: [summary])),

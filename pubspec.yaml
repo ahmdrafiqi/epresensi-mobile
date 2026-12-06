@@ -28,7 +28,7 @@ environment:
 # the latest version available on pub.dev. To see which dependencies have newer
 # versions available, run `flutter pub outdated`.
 dependencies:
-  file_picker: ^11.0.3
+  file_picker: 10.3.10
   flutter:
     sdk: flutter
 
@@ -36,6 +36,7 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   flutter_secure_storage: ^9.2.4
   geolocator: ^14.0.2
+  google_fonts: ^9.0.0
   http: ^1.6.0
   image_picker: ^1.2.4
 
@@ -64,6 +65,9 @@ flutter:
   assets:
     - assets/images/logo_pertamina.png
     - assets/images/profile.jpg
+    # Bundled Google Fonts (Lexend, Source Sans 3) loaded by the google_fonts
+    # package offline. Keep the API file names (e.g. Lexend-SemiBold.ttf).
+    - assets/google_fonts/
   #   - images/a_dot_ham.jpeg
   fonts:
     - family: Inter

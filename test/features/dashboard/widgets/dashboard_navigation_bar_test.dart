@@ -26,7 +26,7 @@ void main() {
     expect(find.text('Presensi'), findsOneWidget);
     expect(find.text('Pengajuan'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Approval'), findsNothing);
+    expect(find.text('Validasi'), findsNothing);
   });
 
   testWidgets('manager dan pengawas melihat menu sesuai role', (tester) async {
@@ -34,13 +34,25 @@ void main() {
 
     expect(find.text('Pengajuan'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Approval'), findsNothing);
+    expect(find.text('Validasi'), findsNothing);
 
     await tester.pumpWidget(_buildNavigationBar(role: ' PENGAWAS '));
 
-    expect(find.text('Approval'), findsOneWidget);
+    expect(find.text('Validasi'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
     expect(find.text('Pengajuan'), findsNothing);
+  });
+
+  testWidgets('ikon Pengajuan manager sama dengan pekerja', (tester) async {
+    for (final role in ['manager', 'pekerja']) {
+      await tester.pumpWidget(_buildNavigationBar(role: role));
+      expect(find.byIcon(Icons.assignment_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.analytics_outlined), findsNothing);
+    }
+    // Pengawas list unchanged.
+    await tester.pumpWidget(_buildNavigationBar(role: 'pengawas'));
+    expect(find.byIcon(Icons.fact_check_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.assignment_outlined), findsNothing);
   });
 
   testWidgets('indeks di luar rentang dibatasi dan tap diteruskan', (

@@ -1,54 +1,132 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
+import 'app_colors.dart';
+
+/// Typography for E-Presensi.
+///
+/// - Headings (display / headline / title): **Lexend**
+/// - Body and labels: **Source Sans 3**
+///
+/// Font files are bundled in `assets/google_fonts/` and resolved by the
+/// `google_fonts` package, so no network is needed at runtime.
+///
+/// Screens should read styles from `Theme.of(context).textTheme` and pick the
+/// role whose weight they need, instead of overriding `fontWeight` with
+/// `copyWith` (each weight is a separate font file; overriding the weight of a
+/// role makes the engine synthesize it).
 class AppTextStyles {
-  static const TextStyle h1 = TextStyle(
-    fontSize: 30,
-    fontWeight: FontWeight.bold,
-  );
+  // Headings — Lexend ---------------------------------------------------------
 
-  static const TextStyle h2 = TextStyle(
+  static TextStyle get headlineLarge => GoogleFonts.lexend(
     fontSize: 28,
-    fontWeight: FontWeight.bold,
+    fontWeight: FontWeight.w700,
+    height: 1.25,
+    letterSpacing: -0.2,
   );
 
-  static const TextStyle h3 = TextStyle(
+  static TextStyle get headlineMedium => GoogleFonts.lexend(
     fontSize: 24,
     fontWeight: FontWeight.w600,
+    height: 1.25,
+    letterSpacing: -0.1,
   );
 
-  static const TextStyle h4 = TextStyle(
+  static TextStyle get headlineSmall => GoogleFonts.lexend(
+    fontSize: 22,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+  );
+
+  static TextStyle get titleLarge => GoogleFonts.lexend(
     fontSize: 20,
     fontWeight: FontWeight.w600,
+    height: 1.3,
   );
 
-  static const TextStyle h5 = TextStyle(
+  static TextStyle get titleMedium => GoogleFonts.lexend(
     fontSize: 18,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
   );
 
-  static const TextStyle h6 = TextStyle(
+  static TextStyle get titleSmall => GoogleFonts.lexend(
     fontSize: 16,
     fontWeight: FontWeight.w500,
+    height: 1.35,
   );
 
-  static const TextStyle body1 = TextStyle(
-    fontSize: 15,
-    fontWeight: FontWeight.normal,
+  // Body — Source Sans 3 ------------------------------------------------------
+
+  static TextStyle get bodyLarge => GoogleFonts.sourceSans3(
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    height: 1.45,
   );
 
-  static const TextStyle body2 = TextStyle(
-    fontSize: 13,
-    fontWeight: FontWeight.normal,
+  static TextStyle get bodyMedium => GoogleFonts.sourceSans3(
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 1.45,
   );
 
-  static const TextStyle body3 = TextStyle(
+  static TextStyle get bodySmall => GoogleFonts.sourceSans3(
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
+  );
+
+  // Labels — Source Sans 3 ----------------------------------------------------
+
+  /// Buttons, emphasized list titles.
+  static TextStyle get labelLarge => GoogleFonts.sourceSans3(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    letterSpacing: 0.1,
+  );
+
+  /// Chips, navigation labels, form labels.
+  static TextStyle get labelMedium => GoogleFonts.sourceSans3(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    letterSpacing: 0.2,
+  );
+
+  /// Status badges, metadata, captions. Minimum text size in the app.
+  static TextStyle get labelSmall => GoogleFonts.sourceSans3(
     fontSize: 11,
-    fontWeight: FontWeight.normal,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+    letterSpacing: 0.3,
   );
 
-  // Caption
-  static const TextStyle caption = TextStyle(
-    fontSize: 10,
-    fontWeight: FontWeight.normal,
-  );
+  /// Complete [TextTheme] with brand colors applied.
+  static TextTheme get textTheme {
+    final base = TextTheme(
+      // Display roles are not used on phones; mapped to headline sizes so any
+      // stray usage stays on-brand.
+      displayLarge: headlineLarge,
+      displayMedium: headlineLarge,
+      displaySmall: headlineMedium,
+      headlineLarge: headlineLarge,
+      headlineMedium: headlineMedium,
+      headlineSmall: headlineSmall,
+      titleLarge: titleLarge,
+      titleMedium: titleMedium,
+      titleSmall: titleSmall,
+      bodyLarge: bodyLarge,
+      bodyMedium: bodyMedium,
+      bodySmall: bodySmall,
+      labelLarge: labelLarge,
+      labelMedium: labelMedium,
+      labelSmall: labelSmall,
+    );
+
+    return base.apply(
+      displayColor: AppColors.primaryNavy,
+      bodyColor: AppColors.textPrimary,
+    );
+  }
 }

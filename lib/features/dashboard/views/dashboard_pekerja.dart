@@ -1,19 +1,13 @@
-import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:e_presensimobile/app/router/app_router.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
 import 'package:e_presensimobile/features/auth/data/auth_service.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/attendance_summary.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/dashboard_header.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/dashboard_summary_backdrop.dart';
+import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_home_view.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/lazy_dashboard_tab_stack.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/quick_access_section.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/recent_activity_section.dart';
 import 'package:e_presensimobile/features/history/views/history_page.dart';
 import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
 import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
-import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 
 class DashboardPekerja extends StatefulWidget {
@@ -26,8 +20,13 @@ class DashboardPekerja extends StatefulWidget {
 }
 
 class _DashboardPekerjaState extends State<DashboardPekerja> {
-  int _selectedIndex = 0;
+  static const _homeIndex = 0;
+
+  int _selectedIndex = _homeIndex;
+
   bool _isLoggingOut = false;
+
+  void _selectTab(int index) => setState(() => _selectedIndex = index);
 
   Future<void> _logout() async {
     if (_isLoggingOut) return;
@@ -56,63 +55,46 @@ class _DashboardPekerjaState extends State<DashboardPekerja> {
     }
   }
 
-  Widget _buildHomePage() {
-    return CustomScrollView(
-      slivers: [
-        DashboardHeader(
-          email: widget.user.email,
-          name: widget.user.name,
-          role: widget.user.role,
-        ),
-        SliverToBoxAdapter(
-          child: StaggeredEntranceList(
-            children: [
-              const DashboardSummaryBackdrop(child: AttendanceSummary()),
-              QuickAccessSection(
-                onNavigateToAttendance: () =>
-                    setState(() => _selectedIndex = 1),
-                onNavigateToRequests: () => setState(() => _selectedIndex = 2),
-                onNavigateToHistory: () => setState(() => _selectedIndex = 3),
-              ),
-              RecentActivitySection(
-                activities: const [],
-                onSeeAllTap: () => setState(() => _selectedIndex = 3),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: LazyDashboardTabStack(
-        index: _selectedIndex,
-        cacheKey: (
-          widget.user.id,
-          widget.user.name,
-          widget.user.email,
-          widget.user.role,
-          widget.user.profilePhoto,
-          widget.user.phoneNumber,
-          widget.user.nopek,
-          widget.user.position,
+    // Android back: from another tab return to Beranda first; on Beranda the
+    // route may pop, so predictive back-to-home keeps working.
+    return PopScope(
+      canPop: _selectedIndex == _homeIndex,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _selectedIndex = _homeIndex);
+      },
+      child: Scaffold(
+        body: LazyDashboardTabStack(
+          index: _selectedIndex,
+          cacheKey: (
+            widget.user.id,
+            widget.user.name,
+            widget.user.email,
+            widget.user.role,
+            widget.user.profilePhoto,
+            widget.user.phoneNumber,
+            widget.user.nopek,
+            widget.user.position,
+          ),
+          pageBuilders: [
+            (_) => EmployeeHomeView(
+              user: widget.user,
+              onOpenAttendance: () => _selectTab(1),
+              onOpenRequests: () => _selectTab(2),
+              onOpenHistory: () => _selectTab(3),
+            ),
+            (_) => const AttendancePage(),
+            (_) => const SubmissionPage(),
+            (_) => const HistoryPage(),
+            (_) => ProfilePage(user: widget.user, onLogout: _logout),
+          ],
         ),
-        pageBuilders: [
-          (_) => _buildHomePage(),
-          (_) => const AttendancePage(),
-          (_) => const SubmissionPage(),
-          (_) => const HistoryPage(),
-          (_) => ProfilePage(user: widget.user, onLogout: _logout),
-        ],
-      ),
-      bottomNavigationBar: DashboardNavigationBar(
-        currentIndex: _selectedIndex,
-        onTap: (index) => setState(() => _selectedIndex = index),
-        role: widget.user.role,
+        bottomNavigationBar: DashboardNavigationBar(
+          currentIndex: _selectedIndex,
+          onTap: _selectTab,
+          role: widget.user.role,
+        ),
       ),
     );
   }

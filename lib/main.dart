@@ -6,11 +6,14 @@ import 'package:e_presensimobile/features/dashboard/views/dashboard_pekerja.dart
 import 'package:e_presensimobile/features/dashboard/views/dashboard_manager.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pengawas.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import 'features/auth/presentation/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Fonts are bundled in assets/google_fonts; never fetch them over the network.
+  GoogleFonts.config.allowRuntimeFetching = false;
   runApp(const MyApp());
 }
 

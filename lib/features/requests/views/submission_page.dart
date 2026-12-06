@@ -1,20 +1,43 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'package:e_presensimobile/app/theme/app_dimensions.dart';
+import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:e_presensimobile/features/notifications/widgets/notification_header_button.dart';
+import 'package:e_presensimobile/features/requests/widgets/request_attachment_section.dart';
+import 'package:e_presensimobile/features/requests/widgets/request_date_field.dart';
+import 'package:e_presensimobile/features/requests/widgets/request_form_parts.dart';
+import 'package:e_presensimobile/features/requests/widgets/request_type_selector.dart';
+import 'package:e_presensimobile/shared/widgets/adaptive_date_picker.dart';
+import 'package:e_presensimobile/shared/widgets/adaptive_dialog.dart';
 import 'package:e_presensimobile/shared/widgets/app_page_header.dart';
 import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 typedef SubmissionAttachmentPicker = Future<PlatformFile?> Function();
 
+/// Pengajuan tab (pekerja and manager): Cuti / Izin request form.
+///
+/// There is no request endpoint yet. A valid form shows an inline notice that
+/// the service is unavailable and keeps every input; nothing is sent or
+/// simulated. Spec: `design-system/e-presensi/pages/pengajuan.md`.
 class SubmissionPage extends StatefulWidget {
   final SubmissionAttachmentPicker? pickAttachment;
 
-  const SubmissionPage({super.key, this.pickAttachment});
+  /// Device clock for the earliest selectable date; injectable for tests.
+  final DateTime Function() now;
+
+  const SubmissionPage({
+    super.key,
+    this.pickAttachment,
+    this.now = DateTime.now,
+  });
+
+  static const notConnectedMessage =
+      'Pengajuan belum dapat dikirim karena layanan pengajuan belum '
+      'tersedia. Isian Anda tetap ada di formulir.';
 
   @override
   State<SubmissionPage> createState() => _SubmissionPageState();
@@ -23,101 +46,87 @@ class SubmissionPage extends StatefulWidget {
 class _SubmissionPageState extends State<SubmissionPage> {
   static const _attachmentLimit = 5 * 1024 * 1024;
   static const _submissionTypes = ['Cuti', 'Izin'];
+  static const _reasonMaxLength = 250;
+  static const _tooLargeMessage = 'Ukuran file maksimal 5 MB.';
 
   final _formKey = GlobalKey<FormState>();
-  final _startDateController = TextEditingController();
-  final _endDateController = TextEditingController();
+  final _typeKey = GlobalKey<FormFieldState<void>>();
+  final _startKey = GlobalKey<FormFieldState<void>>();
+  final _endKey = GlobalKey<FormFieldState<void>>();
+  final _reasonKey = GlobalKey<FormFieldState<String>>();
+  final _typeFocus = FocusNode(debugLabel: 'type');
+  final _startFocus = FocusNode(debugLabel: 'start');
+  final _endFocus = FocusNode(debugLabel: 'end');
+  final _reasonFocus = FocusNode(debugLabel: 'reason');
   final _reasonController = TextEditingController();
 
   String? _submissionType;
   DateTime? _startDate;
   DateTime? _endDate;
   PlatformFile? _attachment;
-  int _formVersion = 0;
+  String? _attachmentError;
+  bool _showNotConnected = false;
 
   @override
   void dispose() {
-    _startDateController.dispose();
-    _endDateController.dispose();
+    _typeFocus.dispose();
+    _startFocus.dispose();
+    _endFocus.dispose();
+    _reasonFocus.dispose();
     _reasonController.dispose();
     super.dispose();
   }
 
+  bool get _isDirty =>
+      _submissionType != null ||
+      _startDate != null ||
+      _endDate != null ||
+      _reasonController.text.isNotEmpty ||
+      _attachment != null ||
+      _attachmentError != null ||
+      _showNotConnected;
+
+  /// Inclusive calendar days; computed in UTC so DST never shifts it.
+  int? get _durationInDays {
+    final start = _startDate;
+    final end = _endDate;
+    if (start == null || end == null || end.isBefore(start)) return null;
+    final days = DateTime.utc(
+      end.year,
+      end.month,
+      end.day,
+    ).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
+    return days + 1;
+  }
+
+  /// Re-checks a field only after it has shown an error, so messages clear
+  /// as soon as the user fixes them (validation stays on submit otherwise).
+  void _recheck(GlobalKey<FormFieldState<Object?>> key) {
+    final field = key.currentState;
+    if (field != null && field.hasError) field.validate();
+  }
+
+  void _onEdited() {
+    if (_showNotConnected) _showNotConnected = false;
+  }
+
+  void _selectType(String type) {
+    setState(() {
+      _submissionType = type;
+      _onEdited();
+    });
+    _recheck(_typeKey);
+  }
+
   Future<void> _selectDate({required bool isStartDate}) async {
-    final today = DateUtils.dateOnly(DateTime.now());
+    final today = DateUtils.dateOnly(widget.now());
     final firstDate = isStartDate ? today : (_startDate ?? today);
-    final currentDate = isStartDate ? _startDate : _endDate;
-    final theme = Theme.of(context);
-    final selectedDate = await showDatePicker(
-      context: context,
-      initialDate: currentDate ?? firstDate,
+    final selectedDate = await pickDate(
+      context,
+      initialDate: isStartDate ? _startDate : _endDate,
       firstDate: firstDate,
       lastDate: DateTime(2100),
-      builder: (context, child) => Theme(
-        data: theme.copyWith(
-          datePickerTheme: DatePickerThemeData(
-            backgroundColor: AppColors.card,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
-            ),
-            headerBackgroundColor: AppColors.primaryRed,
-            headerForegroundColor: AppColors.whitePrimary,
-            headerHeadlineStyle: theme.textTheme.headlineMedium?.copyWith(
-              color: AppColors.whitePrimary,
-              fontWeight: FontWeight.w700,
-            ),
-            headerHelpStyle: theme.textTheme.bodySmall?.copyWith(
-              color: AppColors.whitePrimary,
-            ),
-            weekdayStyle: theme.textTheme.labelSmall?.copyWith(
-              color: AppColors.textSecondary,
-              fontWeight: FontWeight.w600,
-            ),
-            dayStyle: theme.textTheme.bodyMedium?.copyWith(
-              color: AppColors.primaryNavy,
-            ),
-            dayForegroundColor: WidgetStateProperty.resolveWith((states) {
-              if (states.contains(WidgetState.selected)) {
-                return AppColors.whitePrimary;
-              }
-              if (states.contains(WidgetState.disabled)) {
-                return AppColors.whiteDisabled;
-              }
-              return AppColors.primaryNavy;
-            }),
-            dayBackgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? AppColors.primaryRed
-                  : null,
-            ),
-            todayForegroundColor: const WidgetStatePropertyAll(
-              AppColors.primaryRed,
-            ),
-            todayBorder: const BorderSide(color: AppColors.primaryRed),
-            yearStyle: theme.textTheme.bodyMedium,
-            yearForegroundColor: WidgetStateProperty.resolveWith((states) {
-              return states.contains(WidgetState.selected)
-                  ? AppColors.whitePrimary
-                  : AppColors.primaryNavy;
-            }),
-            yearBackgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? AppColors.primaryRed
-                  : null,
-            ),
-            rangeSelectionBackgroundColor: AppColors.historyRedSoft,
-            dividerColor: AppColors.border,
-            cancelButtonStyle: TextButton.styleFrom(
-              foregroundColor: AppColors.textSecondary,
-            ),
-            confirmButtonStyle: TextButton.styleFrom(
-              foregroundColor: AppColors.primaryRed,
-            ),
-          ),
-        ),
-        child: child!,
-      ),
+      helpText: isStartDate ? 'Tanggal mulai' : 'Tanggal selesai',
     );
 
     if (!mounted || selectedDate == null) return;
@@ -125,25 +134,26 @@ class _SubmissionPageState extends State<SubmissionPage> {
     setState(() {
       if (isStartDate) {
         _startDate = selectedDate;
-        _startDateController.text = _formatDate(selectedDate);
         if (_endDate != null && _endDate!.isBefore(selectedDate)) {
           _endDate = null;
-          _endDateController.clear();
         }
       } else {
         _endDate = selectedDate;
-        _endDateController.text = _formatDate(selectedDate);
       }
+      _onEdited();
     });
+    _recheck(_startKey);
+    _recheck(_endKey);
   }
 
   Future<void> _selectAttachment() async {
+    setState(() => _attachmentError = null);
     try {
       PlatformFile? file;
       if (widget.pickAttachment != null) {
         file = await widget.pickAttachment!();
       } else {
-        final result = await FilePicker.pickFiles(
+        final result = await FilePicker.platform.pickFiles(
           type: FileType.custom,
           allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png'],
           withReadStream: true,
@@ -155,7 +165,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
 
       if (!mounted || file == null) return;
       if (file.size > _attachmentLimit) {
-        _showMessage('Ukuran file maksimal 5 MB.');
+        setState(() => _attachmentError = _tooLargeMessage);
         return;
       }
 
@@ -165,7 +175,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
         await for (final chunk in file.readStream!) {
           bytesRead += chunk.length;
           if (bytesRead > _attachmentLimit) {
-            _showMessage('Ukuran file maksimal 5 MB.');
+            if (mounted) setState(() => _attachmentError = _tooLargeMessage);
             return;
           }
           bytes.add(chunk);
@@ -180,660 +190,368 @@ class _SubmissionPageState extends State<SubmissionPage> {
       }
 
       if (!mounted) return;
-      setState(() => _attachment = file);
+      setState(() {
+        _attachment = file;
+        _onEdited();
+      });
     } on PlatformException {
       if (!mounted) return;
-      _showMessage('Tidak dapat membuka pemilih file. Silakan coba lagi.');
+      setState(
+        () => _attachmentError =
+            'Tidak dapat membuka pemilih file. Silakan coba lagi.',
+      );
     }
   }
 
-  void _submit() {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
-    _showMessage('Pengajuan belum terhubung ke server.');
+  void _removeAttachment() {
+    setState(() {
+      _attachment = null;
+      _attachmentError = null;
+      _onEdited();
+    });
   }
 
-  void _resetForm() {
+  /// Preview is offered for images only; there is no in-app PDF viewer.
+  VoidCallback? _previewAction(PlatformFile? file) {
+    if (file == null || file.bytes == null) return null;
+    final extension = file.extension?.toLowerCase();
+    if (extension != 'jpg' && extension != 'jpeg' && extension != 'png') {
+      return null;
+    }
+    return () => _showImagePreview(file.name, file.bytes!);
+  }
+
+  void _showImagePreview(String name, Uint8List bytes) {
+    showAdaptiveDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) {
+        void close() => Navigator.of(dialogContext).pop();
+        final maxHeight = MediaQuery.sizeOf(dialogContext).height * 0.4;
+        return AlertDialog.adaptive(
+          title: Text(name),
+          content: Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: ClipRRect(
+                borderRadius: AppRadius.control,
+                child: Image.memory(
+                  bytes,
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Pratinjau lampiran $name',
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            if (isCupertinoPlatform(dialogContext))
+              CupertinoDialogAction(
+                isDefaultAction: true,
+                onPressed: close,
+                child: const Text('Tutup'),
+              )
+            else
+              TextButton(onPressed: close, child: const Text('Tutup')),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    final isValid = _formKey.currentState?.validate() ?? false;
+    setState(() => _showNotConnected = isValid);
+    if (!isValid) await _revealFirstInvalid();
+  }
+
+  /// Scrolls to and focuses the first field with an error.
+  Future<void> _revealFirstInvalid() async {
+    final fields = <(GlobalKey<FormFieldState<Object?>>, FocusNode)>[
+      (_typeKey, _typeFocus),
+      (_startKey, _startFocus),
+      (_endKey, _endFocus),
+      (_reasonKey, _reasonFocus),
+    ];
+    for (final (key, focus) in fields) {
+      final state = key.currentState;
+      if (state == null || !state.hasError) continue;
+      final fieldContext = key.currentContext;
+      if (fieldContext != null) {
+        await Scrollable.ensureVisible(
+          fieldContext,
+          alignment: 0.1,
+          duration: AppDurations.medium,
+          curve: Curves.easeOutCubic,
+        );
+      }
+      if (mounted) focus.requestFocus();
+      return;
+    }
+  }
+
+  Future<void> _clearForm() async {
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Kosongkan formulir?',
+      message:
+          'Jenis, tanggal, alasan, dan lampiran yang sudah diisi akan '
+          'dihapus.',
+      confirmLabel: 'Kosongkan',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
     _formKey.currentState?.reset();
     _reasonController.clear();
-    _startDateController.clear();
-    _endDateController.clear();
     setState(() {
       _submissionType = null;
       _startDate = null;
       _endDate = null;
       _attachment = null;
-      _formVersion++;
+      _attachmentError = null;
+      _showNotConnected = false;
     });
-  }
-
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  void _showAttachmentPreview(PlatformFile file) {
-    final extension = file.extension?.toLowerCase();
-    final canPreviewImage =
-        (extension == 'jpg' || extension == 'jpeg' || extension == 'png') &&
-        file.bytes != null;
-
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(file.name),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (canPreviewImage)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.memory(
-                  file.bytes!,
-                  fit: BoxFit.contain,
-                  height: 220,
-                ),
-              )
-            else ...[
-              Icon(
-                extension == 'pdf'
-                    ? Icons.picture_as_pdf_outlined
-                    : Icons.insert_drive_file_outlined,
-                size: 48,
-                color: AppColors.primaryRed,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                extension == 'pdf'
-                    ? 'Pratinjau PDF belum tersedia.'
-                    : 'File pendukung siap dilampirkan.',
-                textAlign: TextAlign.center,
-              ),
-            ],
-            const SizedBox(height: 12),
-            Text(_formatFileSize(file.size)),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Tutup'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    return '$day/$month/${date.year}';
-  }
-
-  String _formatFileSize(int bytes) {
-    if (bytes >= 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-    }
-    if (bytes >= 1024) {
-      return '${(bytes / 1024).toStringAsFixed(0)} KB';
-    }
-    return '$bytes B';
-  }
-
-  IconData _iconForSubmissionType(String type) {
-    return switch (type) {
-      'Cuti' => Icons.event_available_outlined,
-      'Izin' => Icons.event_note_outlined,
-      _ => Icons.category_outlined,
-    };
-  }
-
-  Widget _fieldLeadingIcon(IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.historyRedSoft,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: SizedBox(
-          width: 32,
-          height: 32,
-          child: Icon(icon, color: AppColors.primaryRed, size: 18),
-        ),
-      ),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final durationInDays = _startDate == null || _endDate == null
-        ? null
-        : _endDate!.difference(_startDate!).inDays + 1;
+    final gutter = EmployeeLayout.gutter(context);
 
     return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         const AppPageHeader(
-          title: 'Pengajuan Cuti & Izin',
+          title: 'Pengajuan',
           centerTitle: true,
           actions: [
             Padding(
-              padding: EdgeInsets.only(right: 16),
+              padding: EdgeInsetsDirectional.only(end: AppSpacing.sm),
               child: NotificationHeaderButton(),
             ),
           ],
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-          sliver: SliverToBoxAdapter(
-            child: StaggeredEntranceList(
-              spacingAfter: const [24, 24, 24, 0],
-              children: [
-                const _InformationBanner(),
-                _SubmissionCard(
-                  child: Form(
-                    key: _formKey,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          'Data Pengajuan',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: AppColors.primaryNavy,
-                                fontWeight: FontWeight.w700,
-                              ),
-                        ),
-                        const SizedBox(height: 16),
-                        DropdownButtonFormField<String>(
-                          key: ValueKey(_formVersion),
-                          initialValue: _submissionType,
-                          decoration: _inputDecoration(
-                            context,
-                            labelText: 'Jenis Pengajuan',
-                            prefixIcon: _fieldLeadingIcon(
-                              Icons.category_outlined,
-                            ),
-                          ),
-                          isExpanded: true,
-                          menuMaxHeight: 240,
-                          borderRadius: BorderRadius.circular(16),
-                          dropdownColor: AppColors.card,
-                          icon: const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: AppColors.primaryRed,
-                          ),
-                          selectedItemBuilder: (context) => _submissionTypes
-                              .map(
-                                (type) => Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    type,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(
-                                          color: AppColors.primaryNavy,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          items: _submissionTypes
-                              .map(
-                                (type) => DropdownMenuItem<String>(
-                                  value: type,
-                                  child: Row(
-                                    children: [
-                                      _fieldLeadingIcon(
-                                        _iconForSubmissionType(type),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        type,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium
-                                            ?.copyWith(
-                                              color: AppColors.primaryNavy,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) =>
-                              setState(() => _submissionType = value),
-                          validator: (value) =>
-                              value == null ? 'Pilih jenis pengajuan.' : null,
-                        ),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextFormField(
-                                controller: _startDateController,
-                                readOnly: true,
-                                onTap: () => _selectDate(isStartDate: true),
-                                decoration: _inputDecoration(
-                                  context,
-                                  labelText: 'Tanggal Mulai',
-                                  hintText: 'Pilih tanggal',
-                                  prefixIcon: _fieldLeadingIcon(
-                                    Icons.calendar_today_outlined,
-                                  ),
-                                ),
-                                validator: (_) => _startDate == null
-                                    ? 'Pilih tanggal mulai.'
-                                    : null,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextFormField(
-                                controller: _endDateController,
-                                readOnly: true,
-                                onTap: () => _selectDate(isStartDate: false),
-                                decoration: _inputDecoration(
-                                  context,
-                                  labelText: 'Tanggal Selesai',
-                                  hintText: 'Pilih tanggal',
-                                  prefixIcon: _fieldLeadingIcon(
-                                    Icons.calendar_today_outlined,
-                                  ),
-                                ),
-                                validator: (_) {
-                                  if (_endDate == null) {
-                                    return 'Pilih tanggal selesai.';
-                                  }
-                                  if (_startDate != null &&
-                                      _endDate!.isBefore(_startDate!)) {
-                                    return 'Tanggal tidak valid.';
-                                  }
-                                  return null;
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Text(
-                            durationInDays == null
-                                ? 'Pilih kedua tanggal untuk melihat durasi.'
-                                : 'Durasi: $durationInDays Hari',
-                            style: Theme.of(context).textTheme.labelMedium
-                                ?.copyWith(
-                                  color: AppColors.primaryRed,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        TextFormField(
-                          controller: _reasonController,
-                          minLines: 3,
-                          maxLines: 5,
-                          maxLength: 250,
-                          buildCounter: (
-                            context, {
-                            required currentLength,
-                            required isFocused,
-                            maxLength,
-                          }) => null,
-                          decoration: _inputDecoration(
-                            context,
-                            labelText: 'Alasan Pengajuan',
-                            hintText: 'Tuliskan alasan pengajuan...',
-                            alignLabelWithHint: true,
-                          ),
-                          onChanged: (_) => setState(() {}),
-                          validator: (value) =>
-                              value == null || value.trim().isEmpty
-                              ? 'Tuliskan alasan pengajuan.'
-                              : null,
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: Text(
-                            '${_reasonController.text.length}/250',
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                        ),
-                      ],
-                    ),
+        SliverToBoxAdapter(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: EmployeeLayout.maxContentWidth,
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  gutter,
+                  AppSpacing.lg,
+                  gutter,
+                  AppSpacing.xxl,
+                ),
+                child: Form(
+                  key: _formKey,
+                  child: StaggeredEntranceList(
+                    spacingAfter: const [
+                      AppSpacing.section,
+                      AppSpacing.section,
+                      AppSpacing.section,
+                      AppSpacing.section,
+                    ],
+                    children: [
+                      _buildTypeField(),
+                      _buildDateFields(context),
+                      _buildReasonField(),
+                      RequestAttachmentSection(
+                        attachment: _attachment,
+                        errorText: _attachmentError,
+                        onPick: _selectAttachment,
+                        onRemove: _removeAttachment,
+                        onView: _previewAction(_attachment),
+                      ),
+                      _buildActions(context),
+                    ],
                   ),
                 ),
-                _AttachmentCard(
-                  attachment: _attachment,
-                  formatFileSize: _formatFileSize,
-                  onPick: _selectAttachment,
-                  onRemove: () => setState(() => _attachment = null),
-                  onView: _showAttachmentPreview,
-                ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: _submit,
-                        icon: const Icon(Icons.send_outlined),
-                        label: const Text('Ajukan Pengajuan'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryRed,
-                          foregroundColor: AppColors.whitePrimary,
-                          minimumSize: const Size.fromHeight(50),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: _resetForm,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const Text('Reset Form'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
             ),
           ),
         ),
       ],
     );
   }
-}
 
-InputDecoration _inputDecoration(
-  BuildContext context, {
-  String? labelText,
-  String? hintText,
-  Widget? prefixIcon,
-  bool alignLabelWithHint = false,
-}) {
-  final border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(10),
-    borderSide: const BorderSide(color: AppColors.border),
-  );
-  return InputDecoration(
-    labelText: labelText,
-    hintText: hintText,
-    prefixIcon: prefixIcon,
-    alignLabelWithHint: alignLabelWithHint,
-    labelStyle: Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: AppColors.textSecondary),
-    floatingLabelStyle: Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: AppColors.primaryRed),
-    hintStyle: Theme.of(context).textTheme.bodyMedium
-        ?.copyWith(color: AppColors.textSecondary),
-    border: border,
-    enabledBorder: border,
-    focusedBorder: border.copyWith(
-      borderSide: const BorderSide(color: AppColors.primaryRed, width: 1.5),
-    ),
-    errorBorder: border.copyWith(
-      borderSide: const BorderSide(color: AppColors.primaryRed),
-    ),
-    focusedErrorBorder: border.copyWith(
-      borderSide: const BorderSide(color: AppColors.primaryRed, width: 1.5),
-    ),
-  );
-}
-
-class _InformationBanner extends StatelessWidget {
-  const _InformationBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.info.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildTypeField() {
+    return FormField<void>(
+      key: _typeKey,
+      validator: (_) =>
+          _submissionType == null ? 'Pilih jenis pengajuan.' : null,
+      builder: (field) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            color: AppColors.info,
-            size: 20,
+          const RequestFieldLabel('Jenis pengajuan', required: true),
+          RequestTypeSelector(
+            types: _submissionTypes,
+            selected: _submissionType,
+            onChanged: _selectType,
+            focusNode: _typeFocus,
+            errorText: field.errorText,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Silakan lengkapi data pengajuan sesuai kebutuhan. '
-              'Pengajuan akan diproses oleh Pengawas Fungsi dan Manager.',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.info, height: 1.4),
-            ),
-          ),
+          if (field.errorText != null) RequestFieldError(field.errorText!),
         ],
       ),
     );
   }
-}
 
-class _SubmissionCard extends StatelessWidget {
-  final Widget child;
+  Widget _buildDateFields(BuildContext context) {
+    final duration = _durationInDays;
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
 
-  const _SubmissionCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 14,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: child,
-    );
-  }
-}
-
-class _AttachmentCard extends StatelessWidget {
-  final PlatformFile? attachment;
-  final String Function(int bytes) formatFileSize;
-  final VoidCallback onPick;
-  final VoidCallback onRemove;
-  final ValueChanged<PlatformFile> onView;
-
-  const _AttachmentCard({
-    required this.attachment,
-    required this.formatFileSize,
-    required this.onPick,
-    required this.onRemove,
-    required this.onView,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return _SubmissionCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Lampiran',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: AppColors.primaryNavy,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (attachment == null)
-            CustomPaint(
-              painter: const _DashedBorderPainter(color: AppColors.border),
-              child: Material(
-                color: AppColors.card,
-                child: InkWell(
-                  onTap: onPick,
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 24,
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.cloud_upload_outlined,
-                            size: 32,
-                            color: AppColors.primaryRed,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Unggah Dokumen Pendukung',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'PDF, JPG, PNG • Maks. 5 MB',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(color: AppColors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FormField<void>(
+          key: _startKey,
+          validator: (_) => _startDate == null ? 'Pilih tanggal mulai.' : null,
+          builder: (field) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const RequestFieldLabel('Tanggal mulai', required: true),
+              RequestDateField(
+                label: 'Tanggal mulai',
+                value: _startDate,
+                focusNode: _startFocus,
+                errorText: field.errorText,
+                onTap: () => _selectDate(isStartDate: true),
               ),
-            )
-          else
-            _SelectedAttachment(
-              attachment: attachment!,
-              formatFileSize: formatFileSize,
-              onRemove: onRemove,
-              onView: onView,
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        FormField<void>(
+          key: _endKey,
+          validator: (_) {
+            if (_endDate == null) return 'Pilih tanggal selesai.';
+            if (_startDate != null && _endDate!.isBefore(_startDate!)) {
+              return 'Tanggal tidak valid.';
+            }
+            return null;
+          },
+          builder: (field) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const RequestFieldLabel('Tanggal selesai', required: true),
+              RequestDateField(
+                label: 'Tanggal selesai',
+                value: _endDate,
+                focusNode: _endFocus,
+                errorText: field.errorText,
+                onTap: () => _selectDate(isStartDate: false),
+              ),
+            ],
+          ),
+        ),
+        if (duration != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              'Durasi $duration hari kalender',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
             ),
+          ),
         ],
-      ),
+      ],
     );
   }
-}
 
-class _SelectedAttachment extends StatelessWidget {
-  final PlatformFile attachment;
-  final String Function(int bytes) formatFileSize;
-  final VoidCallback onRemove;
-  final ValueChanged<PlatformFile> onView;
-
-  const _SelectedAttachment({
-    required this.attachment,
-    required this.formatFileSize,
-    required this.onRemove,
-    required this.onView,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isPdf = attachment.extension?.toLowerCase() == 'pdf';
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
-            color: AppColors.primaryRed,
-            size: 28,
+  Widget _buildReasonField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const RequestFieldLabel('Alasan', required: true),
+        Semantics(
+          label: 'Alasan, wajib diisi',
+          child: TextFormField(
+            key: _reasonKey,
+            controller: _reasonController,
+            focusNode: _reasonFocus,
+            minLines: 3,
+            maxLines: 6,
+            maxLength: _reasonMaxLength,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            onTapOutside: (_) => _reasonFocus.unfocus(),
+            decoration: const InputDecoration(
+              hintText: 'Tuliskan alasan pengajuan',
+              // Never truncate the message at large text sizes.
+              errorMaxLines: 10,
+            ),
+            onChanged: (_) => setState(_onEdited),
+            validator: (value) => value == null || value.trim().isEmpty
+                ? 'Tuliskan alasan pengajuan.'
+                : null,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActions(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RequestButtonBox(
+          minHeight: AppSizes.buttonHeightLarge,
+          child: FilledButton(
+            onPressed: _submit,
+            child: const Text('Kirim pengajuan', textAlign: TextAlign.center),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        RequestButtonBox(
+          child: TextButton(
+            onPressed: _isDirty ? _clearForm : null,
+            style: TextButton.styleFrom(
+              foregroundColor: colorScheme.onSurfaceVariant,
+            ),
+            child: const Text(
+              'Kosongkan formulir',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+        if (_showNotConnected) ...[
+          const SizedBox(height: AppSpacing.md),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  attachment.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.primaryNavy,
-                    fontWeight: FontWeight.w600,
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.info_outline_rounded,
+                    size: AppSizes.iconMd,
+                    color: colorScheme.secondary,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  formatFileSize(attachment.size),
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: AppColors.textSecondary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    SubmissionPage.notConnectedMessage,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.secondary,
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          TextButton(
-            onPressed: () => onView(attachment),
-            child: const Text('Lihat'),
-          ),
-          IconButton(
-            onPressed: onRemove,
-            tooltip: 'Hapus lampiran',
-            icon: const Icon(
-              Icons.delete_outline_rounded,
-              color: AppColors.primaryRed,
-            ),
-          ),
         ],
-      ),
+      ],
     );
-  }
-}
-
-class _DashedBorderPainter extends CustomPainter {
-  final Color color;
-
-  const _DashedBorderPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(12)),
-      );
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final end = math.min(distance + 6, metric.length);
-        canvas.drawPath(metric.extractPath(distance, end), paint);
-        distance += 10;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DashedBorderPainter oldDelegate) {
-    return color != oldDelegate.color;
   }
 }

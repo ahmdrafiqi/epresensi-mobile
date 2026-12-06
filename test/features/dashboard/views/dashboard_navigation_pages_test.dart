@@ -11,6 +11,7 @@ Future<void> _expectTabPage(
   required Widget dashboard,
   required String destination,
   required String visibleText,
+  String homeText = 'Selamat Datang,',
 }) async {
   await tester.pumpWidget(MaterialApp(home: dashboard));
 
@@ -41,7 +42,7 @@ Future<void> _expectTabPage(
     ),
   );
   await tester.pumpAndSettle();
-  expect(find.text('Selamat Datang,'), findsOneWidget);
+  expect(find.text(homeText), findsOneWidget);
 }
 
 void main() {
@@ -60,18 +61,21 @@ void main() {
       dashboard: dashboard,
       destination: 'Presensi',
       visibleText: 'Verifikasi Wajah',
+      homeText: 'Presensi hari ini',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Pengajuan',
-      visibleText: 'Pengajuan Cuti & Izin',
+      visibleText: 'Kirim pengajuan',
+      homeText: 'Presensi hari ini',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Riwayat',
-      visibleText: 'Ringkasan absensi',
+      visibleText: 'Daftar presensi',
+      homeText: 'Presensi hari ini',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));
@@ -82,7 +86,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Ubah Password'), findsOneWidget);
+    expect(find.text('Informasi akun'), findsOneWidget);
   });
 
   testWidgets('navbar manager membuka halaman setiap tab', (tester) async {
@@ -100,18 +104,21 @@ void main() {
       dashboard: dashboard,
       destination: 'Presensi',
       visibleText: 'Verifikasi Wajah',
+      homeText: 'Persetujuan tim',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Pengajuan',
-      visibleText: 'Pengajuan Cuti & Izin',
+      visibleText: 'Kirim pengajuan',
+      homeText: 'Persetujuan tim',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Riwayat',
-      visibleText: 'Ringkasan absensi',
+      visibleText: 'Daftar presensi',
+      homeText: 'Persetujuan tim',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));
@@ -122,7 +129,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Ubah Password'), findsOneWidget);
+    expect(find.text('Informasi akun'), findsOneWidget);
   });
 
   testWidgets('navbar pengawas membuka halaman setiap tab', (tester) async {
@@ -140,18 +147,21 @@ void main() {
       dashboard: dashboard,
       destination: 'Presensi',
       visibleText: 'Verifikasi Wajah',
+      homeText: 'Validasi tim',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
-      destination: 'Approval',
-      visibleText: 'Ini halaman Approval',
+      destination: 'Validasi',
+      visibleText: 'Fitur validasi tim belum tersedia.',
+      homeText: 'Validasi tim',
     );
     await _expectTabPage(
       tester,
       dashboard: dashboard,
       destination: 'Riwayat',
-      visibleText: 'Ringkasan absensi',
+      visibleText: 'Daftar presensi',
+      homeText: 'Validasi tim',
     );
 
     await tester.pumpWidget(MaterialApp(home: dashboard));
@@ -162,6 +172,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Ubah Password'), findsOneWidget);
+    expect(find.text('Informasi akun'), findsOneWidget);
   });
 }

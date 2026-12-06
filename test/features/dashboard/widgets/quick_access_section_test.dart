@@ -1,107 +1,92 @@
-import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/quick_access_section.dart';
-import 'package:e_presensimobile/shared/widgets/quick_access_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-void main() {
-  testWidgets('renders four quick actions in one equal-column row', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+Future<({List<String> taps})> _pump(
+  WidgetTester tester, {
+  required double width,
+  double textScale = 1,
+}) async {
+  tester.view.physicalSize = Size(width, 800);
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    var attendanceTaps = 0;
-    var requestTaps = 0;
-    var historyTaps = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: QuickAccessSection(
-                  onNavigateToAttendance: () => attendanceTaps++,
-                  onNavigateToRequests: () => requestTaps++,
-                  onNavigateToHistory: () => historyTaps++,
-                ),
-              ),
-            ],
-          ),
+  final taps = <String>[];
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.lightTheme,
+      home: Scaffold(
+        body: ListView(
+          children: [
+            QuickAccessSection(
+              onNavigateToAttendance: () => taps.add('attendance'),
+              onNavigateToRequests: () => taps.add('requests'),
+              onNavigateToHistory: () => taps.add('history'),
+            ),
+          ],
         ),
       ),
-    );
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (taps: taps);
+}
+
+void main() {
+  setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
+
+  testWidgets('offers only implemented destinations: Absensi, Cuti, Izin, '
+      'Riwayat', (tester) async {
+    final result = await _pump(tester, width: 360);
 
     expect(find.text('Akses Cepat'), findsOneWidget);
     expect(find.text('Absensi'), findsOneWidget);
     expect(find.text('Cuti'), findsOneWidget);
-    expect(find.text('Lembur'), findsOneWidget);
+    expect(find.text('Izin'), findsOneWidget);
     expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Absen Masuk'), findsNothing);
-    expect(find.text('Ajukan Cuti'), findsNothing);
+    expect(find.text('Lembur'), findsNothing);
+    expect(find.byType(QuickActionTile), findsNWidgets(4));
 
-    final buttons = tester
-        .widgetList<QuickAccessButton>(find.byType(QuickAccessButton))
-        .toList();
-    expect(buttons, hasLength(4));
-    expect(buttons.map((button) => button.iconColor), [
-      AppColors.attendanceOrange,
-      AppColors.leaveGreen,
-      AppColors.overtimeBlue,
-      AppColors.primaryRed,
-    ]);
-    expect(buttons.map((button) => button.iconBackgroundColor), [
-      AppColors.attendanceOrangeSoft,
-      AppColors.leaveGreenSoft,
-      AppColors.overtimeBlueSoft,
-      AppColors.historyRedSoft,
-    ]);
-    expect(
-      find.descendant(
-        of: find.byType(QuickAccessButton),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is Material && widget.color == AppColors.card,
-        ),
-      ),
-      findsNothing,
-    );
-    final firstButton = find.byType(QuickAccessButton).first;
-    final iconContainer = find.descendant(
-      of: firstButton,
-      matching: find.byType(Container),
-    );
-    expect(tester.getSize(iconContainer), const Size(52, 52));
-    final iconDecoration =
-        tester.widget<Container>(iconContainer).decoration as BoxDecoration;
-    expect(iconDecoration.shape, BoxShape.rectangle);
-    expect(iconDecoration.borderRadius, BorderRadius.circular(18));
+    for (final label in ['Absensi', 'Cuti', 'Izin', 'Riwayat']) {
+      await tester.tap(find.text(label));
+    }
+    expect(result.taps, ['attendance', 'requests', 'requests', 'history']);
+  });
 
-    final actionRows = tester
-        .widgetList<Row>(
-          find.descendant(
-            of: find.byType(QuickAccessSection),
-            matching: find.byType(Row),
-          ),
-        )
-        .where((row) => row.children.whereType<Expanded>().length == 4)
-        .toList();
-    expect(actionRows, hasLength(1));
-    final columns = actionRows.single.children.whereType<Expanded>().toList();
-    expect(columns, hasLength(4));
-    expect(columns.map((column) => column.flex), everyElement(1));
+  testWidgets('shows one row of four at normal text size', (tester) async {
+    await _pump(tester, width: 360);
+
+    final tops = tester
+        .widgetList<QuickActionTile>(find.byType(QuickActionTile))
+        .map((tile) => tester.getTopLeft(find.byWidget(tile)).dy)
+        .toSet();
+    expect(tops, hasLength(1));
+  });
+
+  testWidgets('reflows to a 2x2 grid at large text without overflow', (
+    tester,
+  ) async {
+    await _pump(tester, width: 320, textScale: 2);
+
+    final tops = tester
+        .widgetList<QuickActionTile>(find.byType(QuickActionTile))
+        .map((tile) => tester.getTopLeft(find.byWidget(tile)).dy)
+        .toSet();
+    expect(tops, hasLength(2));
     expect(tester.takeException(), isNull);
+  });
 
-    final firstTapArea = tester.getRect(
-      find.descendant(of: firstButton, matching: find.byType(InkWell)),
-    );
-    await tester.tapAt(firstTapArea.bottomLeft + const Offset(4, -4));
-    await tester.tap(find.text('Cuti'));
-    await tester.tap(find.text('Lembur'));
-    await tester.tap(find.text('Riwayat'));
-    expect(attendanceTaps, 1);
-    expect(requestTaps, 2);
-    expect(historyTaps, 1);
+  testWidgets('every action meets the 48dp touch target', (tester) async {
+    await _pump(tester, width: 320);
+
+    for (final tile in tester.widgetList(find.byType(QuickActionTile))) {
+      final size = tester.getSize(find.byWidget(tile));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
   });
 }

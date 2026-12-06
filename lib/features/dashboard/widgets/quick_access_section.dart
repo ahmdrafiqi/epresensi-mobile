@@ -1,8 +1,11 @@
-import 'package:e_presensimobile/app/theme/app_colors.dart';
-import 'package:e_presensimobile/shared/widgets/quick_access_button.dart';
-import 'package:e_presensimobile/shared/widgets/section_title.dart';
+import 'package:e_presensimobile/app/theme/app_dimensions.dart';
+import 'package:e_presensimobile/features/dashboard/widgets/employee/dashboard_section_header.dart';
+import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:flutter/material.dart';
 
+/// Employee quick actions. Only destinations that exist in the app:
+/// Absensi → Presensi tab, Cuti and Izin → Pengajuan tab (which supports
+/// exactly these two types), Riwayat → Riwayat tab.
 class QuickAccessSection extends StatelessWidget {
   final VoidCallback onNavigateToAttendance;
   final VoidCallback onNavigateToRequests;
@@ -17,53 +20,118 @@ class QuickAccessSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final actions = [
+      QuickActionTile(
+        icon: Icons.fact_check_outlined,
+        label: 'Absensi',
+        onTap: onNavigateToAttendance,
+      ),
+      QuickActionTile(
+        icon: Icons.event_available_outlined,
+        label: 'Cuti',
+        onTap: onNavigateToRequests,
+      ),
+      QuickActionTile(
+        icon: Icons.event_note_outlined,
+        label: 'Izin',
+        onTap: onNavigateToRequests,
+      ),
+      QuickActionTile(
+        icon: Icons.history_rounded,
+        label: 'Riwayat',
+        onTap: onNavigateToHistory,
+      ),
+    ];
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle(title: 'Akses Cepat'),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: QuickAccessButton(
-                  icon: Icons.fact_check_outlined,
-                  label: 'Absensi',
-                  iconColor: AppColors.attendanceOrange,
-                  iconBackgroundColor: AppColors.attendanceOrangeSoft,
-                  onTap: onNavigateToAttendance,
-                ),
-              ),
-              Expanded(
-                child: QuickAccessButton(
-                  icon: Icons.event_available_outlined,
-                  label: 'Cuti',
-                  iconColor: AppColors.leaveGreen,
-                  iconBackgroundColor: AppColors.leaveGreenSoft,
-                  onTap: onNavigateToRequests,
-                ),
-              ),
-              Expanded(
-                child: QuickAccessButton(
-                  icon: Icons.more_time,
-                  label: 'Lembur',
-                  iconColor: AppColors.overtimeBlue,
-                  iconBackgroundColor: AppColors.overtimeBlueSoft,
-                  onTap: onNavigateToRequests,
-                ),
-              ),
-              Expanded(
-                child: QuickAccessButton(
-                  icon: Icons.history,
-                  label: 'Riwayat',
-                  iconColor: AppColors.primaryRed,
-                  iconBackgroundColor: AppColors.historyRedSoft,
-                  onTap: onNavigateToHistory,
-                ),
-              ),
-            ],
-          ),
+        const DashboardSectionHeader(title: 'Akses Cepat'),
+        EqualColumns(
+          // One row of four when labels fit at the current text scale,
+          // otherwise a 2x2 grid so words never break mid-label.
+          columns: EmployeeLayout.textAdjustedWidth(context) >= 260 ? 4 : 2,
+          spacing: AppSpacing.sm,
+          children: actions,
         ),
       ],
+    );
+  }
+}
+
+/// Neutral quick action: navy icon on a soft container, label below.
+class QuickActionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const QuickActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    // excludeSemantics also drops the InkWell's tap action, so the node needs
+    // its own onTap for screen readers (TalkBack / VoiceOver double tap).
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: Material(
+        color: colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.control,
+          side: BorderSide(color: colorScheme.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppSizes.minTouchTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: AppSpacing.md,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: AppSizes.iconContainer,
+                    height: AppSizes.iconContainer,
+                    decoration: BoxDecoration(
+                      color: colorScheme.secondaryContainer,
+                      borderRadius: AppRadius.control,
+                    ),
+                    child: Icon(
+                      icon,
+                      size: AppSizes.iconLg,
+                      color: colorScheme.secondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: textTheme.labelMedium?.copyWith(
+                      color: colorScheme.secondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
