@@ -46,3 +46,25 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Environment / secrets (.env.example tetap di-commit sebagai contoh)
+.env
+.env.*
+!.env.example
+*.env
+
+# Claude Code: pengaturan lokal per orang (skills di .claude/skills tetap dibagikan)
+.claude/settings.local.json
+
+# File preview sementara untuk pengujian manual
+lib/zz_preview_*.dart
+
+# Hasil build yang tidak boleh masuk repo
+*.apk
+*.aab
+*.ipa
+
+# Credential platform (jaga-jaga jika diletakkan di root)
+key.properties
+*.jks
+*.keystore
