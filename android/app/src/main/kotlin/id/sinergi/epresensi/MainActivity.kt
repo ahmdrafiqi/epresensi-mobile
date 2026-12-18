@@ -1,4 +1,4 @@
-package com.example.e_presensimobile
+package id.sinergi.epresensi
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -143,7 +143,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     SizedBox(height: screenHeight * 0.01),
                     Text(
-                      'Silahkan masuk untuk melanjutkan ke aplikasi e-Presensi',
+                      'Silakan masuk untuk melanjutkan ke aplikasi e-Presensi',
                       textAlign: TextAlign.center,
                       style: textTheme.bodyLarge?.copyWith(
                         color: AppColors.ink,
