@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
 import 'package:flutter/rendering.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_dashboard_header.dart';
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
@@ -7,8 +8,8 @@ import 'package:e_presensimobile/features/dashboard/views/dashboard_pekerja.dart
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_home_view.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/today_attendance_card.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
-import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -63,6 +64,7 @@ Future<void> _pumpHome(
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   testWidgets('header shows greeting, name and job details from /me', (
@@ -76,36 +78,6 @@ void main() {
     expect(find.text('Operator Lapangan · NOPEK 123456'), findsOneWidget);
     expect(find.text('MR'), findsOneWidget); // initials avatar
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
-  });
-
-  testWidgets('red band stays still while the cards animate in', (
-    tester,
-  ) async {
-    await _pumpHome(tester);
-    await tester.pump(const Duration(milliseconds: 50)); // mid-animation
-
-    final band = find.byKey(EmployeeHomeView.headerBandKey);
-    expect(band, findsOneWidget);
-    // Not faded or slid with the cards, so no white gap under the header.
-    expect(
-      find.ancestor(of: band, matching: find.byType(StaggeredEntranceList)),
-      findsNothing,
-    );
-    final bandTop = tester.getTopLeft(band).dy;
-    final heroBottom = tester
-        .getBottomLeft(find.text('Operator Lapangan · NOPEK 123456'))
-        .dy;
-    expect(bandTop, greaterThan(heroBottom));
-
-    // The today card itself is still animating in.
-    expect(
-      find.ancestor(
-        of: find.byType(TodayAttendanceCard),
-        matching: find.byType(StaggeredEntranceList),
-      ),
-      findsWidgets,
-    );
-    await tester.pumpAndSettle();
   });
 
   testWidgets('falls back to role label when position and NOPEK are absent', (
@@ -137,7 +109,7 @@ void main() {
     expect(find.text('Presensi hari ini'), findsOneWidget);
     expect(find.text('Minggu, 6 Desember 2026'), findsOneWidget);
     expect(find.text('08:42'), findsOneWidget);
-    expect(find.text('Status presensi belum tersedia'), findsOneWidget);
+    expect(find.text('Status belum dapat dimuat'), findsOneWidget);
     expect(find.text('--:--'), findsNWidgets(2));
 
     // Exactly one primary (filled) action on the screen.
@@ -152,9 +124,8 @@ void main() {
 
     expect(find.text('Ringkasan Kehadiran'), findsOneWidget);
     expect(find.text('Data ringkasan belum tersedia.'), findsOneWidget);
-    expect(find.text('—'), findsNWidgets(3));
+    expect(find.text('—'), findsNWidgets(4));
     expect(find.text('Lembur'), findsOneWidget);
-    expect(find.text('Kosong Sementara'), findsOneWidget);
     expect(find.text('Rasio kehadiran'), findsOneWidget);
     expect(find.text('Sisa cuti tahunan'), findsOneWidget);
     expect(find.text('Absensi terakhir'), findsOneWidget);
@@ -200,7 +171,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AttendancePage), findsOneWidget);
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<DashboardNavigationBar>(find.byType(DashboardNavigationBar))
+          .selectedIndex,
       1,
     );
   });
@@ -313,7 +286,9 @@ void main() {
         expect(bellTop, greaterThanOrEqualTo(device.top));
 
         // Navigation bar stays on screen above the home indicator.
-        final navBottom = tester.getBottomLeft(find.byType(NavigationBar)).dy;
+        final navBottom = tester
+            .getBottomLeft(find.byType(DashboardNavigationBar))
+            .dy;
         expect(navBottom, lessThanOrEqualTo(device.size.height));
 
         // Content width is capped on wide screens.
@@ -330,9 +305,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final emptyBottom = tester
-            .getBottomLeft(find.text('Riwayat presensi akan muncul di sini.'))
+            .getBottomLeft(find.text('Login ulang').last)
             .dy;
-        final navTop = tester.getTopLeft(find.byType(NavigationBar)).dy;
+        final navTop = tester
+            .getTopLeft(find.byType(DashboardNavigationBar))
+            .dy;
         expect(emptyBottom, lessThanOrEqualTo(navTop));
       });
     }

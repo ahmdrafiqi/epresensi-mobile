@@ -8,6 +8,7 @@ import 'package:e_presensimobile/features/history/views/history_page.dart';
 import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
 import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
+import 'package:e_presensimobile/shared/widgets/app_backdrop.dart';
 import 'package:flutter/material.dart';
 
 class DashboardPekerja extends StatefulWidget {
@@ -65,30 +66,34 @@ class _DashboardPekerjaState extends State<DashboardPekerja> {
         if (!didPop) setState(() => _selectedIndex = _homeIndex);
       },
       child: Scaffold(
-        body: LazyDashboardTabStack(
-          index: _selectedIndex,
-          cacheKey: (
-            widget.user.id,
-            widget.user.name,
-            widget.user.email,
-            widget.user.role,
-            widget.user.profilePhoto,
-            widget.user.phoneNumber,
-            widget.user.nopek,
-            widget.user.position,
-          ),
-          pageBuilders: [
-            (_) => EmployeeHomeView(
-              user: widget.user,
-              onOpenAttendance: () => _selectTab(1),
-              onOpenRequests: () => _selectTab(2),
-              onOpenHistory: () => _selectTab(3),
+        // Content scrolls behind the floating navigation bar.
+        extendBody: true,
+        body: AppBackdrop(
+          child: LazyDashboardTabStack(
+            index: _selectedIndex,
+            cacheKey: (
+              widget.user.id,
+              widget.user.name,
+              widget.user.email,
+              widget.user.role,
+              widget.user.profilePhoto,
+              widget.user.phoneNumber,
+              widget.user.nopek,
+              widget.user.position,
             ),
-            (_) => const AttendancePage(),
-            (_) => const SubmissionPage(),
-            (_) => const HistoryPage(),
-            (_) => ProfilePage(user: widget.user, onLogout: _logout),
-          ],
+            pageBuilders: [
+              (_) => EmployeeHomeView(
+                user: widget.user,
+                onOpenAttendance: () => _selectTab(1),
+                onOpenRequests: () => _selectTab(2),
+                onOpenHistory: () => _selectTab(3),
+              ),
+              (_) => AttendancePage(nopek: widget.user.nopek),
+              (_) => SubmissionPage(nopek: widget.user.nopek),
+              (_) => const HistoryPage(),
+              (_) => ProfilePage(user: widget.user, onLogout: _logout),
+            ],
+          ),
         ),
         bottomNavigationBar: DashboardNavigationBar(
           currentIndex: _selectedIndex,

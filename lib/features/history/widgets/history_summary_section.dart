@@ -1,40 +1,58 @@
+import 'package:e_presensimobile/app/theme/app_accent.dart';
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/dashboard_section_state.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/dashboard_section_header.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
+import 'package:e_presensimobile/features/history/models/attendance_history.dart';
 import 'package:flutter/material.dart';
 
-/// "Ringkasan": six text-only tiles for the selected period.
-///
-/// No history endpoint exists yet, so every value is "—" (announced as
-/// "belum tersedia"). [status] switches to placeholders (loading) or a retry
-/// message (error) once data loading is wired up; nothing is simulated.
+/// "Ringkasan": numbers of days in the selected period, as calculated by the
+/// server. Numbers it does not give are "—" ("belum tersedia" when read
+/// aloud); nothing is estimated here.
 class HistorySummarySection extends StatelessWidget {
-  static const metrics = [
-    'Hadir',
-    'Tepat Waktu',
-    'Terlambat',
-    'Izin',
-    'Cuti',
-    'Tanpa Keterangan',
-  ];
+  static const _accents = <String, AppAccent>{
+    'Hadir': AppAccent.ink,
+    'Tepat Waktu': AppAccent.blue,
+    'Terlambat': AppAccent.amber,
+    'Izin': AppAccent.purple,
+    'Cuti': AppAccent.green,
+    'Tanpa Keterangan': AppAccent.red,
+  };
 
-  final DashboardSectionStatus status;
-  final VoidCallback? onRetry;
+  static List<String> get metrics => _accents.keys.toList();
+
+  /// Null while loading or after an error.
+  final HistorySummary? summary;
+
+  /// The list below explains the error and offers the retry.
+  final bool hasError;
 
   const HistorySummarySection({
     super.key,
-    this.status = DashboardSectionStatus.empty,
-    this.onRetry,
+    required this.summary,
+    required this.hasError,
   });
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    final isLoading = status == DashboardSectionStatus.loading;
-    final isError = status == DashboardSectionStatus.error;
-    final color = isError ? colorScheme.error : colorScheme.onSurfaceVariant;
+    final isLoading = summary == null && !hasError;
+    final color = hasError ? colorScheme.error : colorScheme.onSurfaceVariant;
+    final values = [
+      summary?.present,
+      summary?.onTime,
+      summary?.late,
+      summary?.permit,
+      summary?.leave,
+      summary?.absent,
+    ];
+    final footer = hasError
+        ? 'Ringkasan gagal dimuat.'
+        : isLoading
+        ? 'Memuat ringkasan…'
+        : values.contains(null)
+        ? 'Angka bertanda — belum tersedia dari server.'
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -44,48 +62,44 @@ class HistorySummarySection extends StatelessWidget {
           columns: EmployeeLayout.textAdjustedWidth(context) >= 260 ? 2 : 1,
           spacing: AppSpacing.md,
           children: [
-            for (final label in metrics)
-              _MetricTile(label: label, isLoading: isLoading),
+            for (final (index, MapEntry(key: label, value: accent))
+                in _accents.entries.indexed)
+              _MetricTile(
+                label: label,
+                accent: accent,
+                isLoading: isLoading,
+                value: values[index],
+              ),
           ],
         ),
-        const SizedBox(height: AppSpacing.md),
-        Semantics(
-          container: true,
-          liveRegion: true,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ExcludeSemantics(
-                child: Icon(
-                  isError
-                      ? Icons.error_outline_rounded
-                      : Icons.info_outline_rounded,
-                  size: AppSizes.iconSm,
-                  color: color,
+        if (footer != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    hasError
+                        ? Icons.error_outline_rounded
+                        : Icons.info_outline_rounded,
+                    size: AppSizes.iconSm,
+                    color: color,
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(switch (status) {
-                  DashboardSectionStatus.loading => 'Memuat ringkasan…',
-                  DashboardSectionStatus.empty =>
-                    'Data riwayat belum tersedia.',
-                  DashboardSectionStatus.error =>
-                    'Ringkasan gagal dimuat. Periksa koneksi, lalu coba lagi.',
-                }, style: textTheme.bodySmall?.copyWith(color: color)),
-              ),
-            ],
-          ),
-        ),
-        if (isError && onRetry != null)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Coba lagi'),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    footer,
+                    style: textTheme.bodySmall?.copyWith(color: color),
+                  ),
+                ),
+              ],
             ),
           ),
+        ],
       ],
     );
   }
@@ -93,9 +107,16 @@ class HistorySummarySection extends StatelessWidget {
 
 class _MetricTile extends StatelessWidget {
   final String label;
+  final AppAccent accent;
   final bool isLoading;
+  final int? value;
 
-  const _MetricTile({required this.label, required this.isLoading});
+  const _MetricTile({
+    required this.label,
+    required this.accent,
+    required this.isLoading,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +125,11 @@ class _MetricTile extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: isLoading ? '$label, memuat' : '$label, belum tersedia',
+      label: isLoading
+          ? '$label, memuat'
+          : value == null
+          ? '$label, belum tersedia'
+          : '$label, $value hari',
       child: ExcludeSemantics(
         child: Card(
           child: Padding(
@@ -112,11 +137,25 @@ class _MetricTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                Row(
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: accent.solid,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const SizedBox.square(dimension: AppSpacing.sm),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: AppSpacing.xxs),
                 if (isLoading)
@@ -136,7 +175,7 @@ class _MetricTile extends StatelessWidget {
                   )
                 else
                   Text(
-                    '—',
+                    value?.toString() ?? '—',
                     style: textTheme.titleMedium?.copyWith(
                       color: colorScheme.secondary,
                     ),

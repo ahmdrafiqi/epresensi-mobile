@@ -6,6 +6,7 @@ import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_ti
 import 'package:e_presensimobile/features/dashboard/widgets/employee/today_attendance_card.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/quick_access_section.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/recent_activity_section.dart';
+import 'package:e_presensimobile/features/history/data/history_service.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
@@ -17,6 +18,9 @@ class EmployeeHomeView extends StatefulWidget {
   final VoidCallback onOpenRequests;
   final VoidCallback onOpenHistory;
 
+  /// Source of "Aktivitas Terbaru"; injectable for tests.
+  final HistoryService? historyService;
+
   /// Clock source; injectable for tests.
   final DateTime Function() now;
 
@@ -26,14 +30,12 @@ class EmployeeHomeView extends StatefulWidget {
     required this.onOpenAttendance,
     required this.onOpenRequests,
     required this.onOpenHistory,
+    this.historyService,
     this.now = DateTime.now,
   });
 
   /// Max content width on tablets / landscape.
   static const double maxContentWidth = EmployeeLayout.maxContentWidth;
-
-  /// Red band under the header, behind the today card. Not animated.
-  static const headerBandKey = ValueKey('employee-header-band');
 
   @override
   State<EmployeeHomeView> createState() => _EmployeeHomeViewState();
@@ -84,7 +86,6 @@ class _EmployeeHomeViewState extends State<EmployeeHomeView> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final user = widget.user;
 
     return CustomScrollView(
@@ -92,76 +93,60 @@ class _EmployeeHomeViewState extends State<EmployeeHomeView> {
       slivers: [
         EmployeeDashboardAppBar(
           compactTitle: EmployeeProfileHero.displayName(user),
+          photoUrl: user.profilePhoto,
           showCompactTitle: _showCompactTitle,
         ),
         SliverToBoxAdapter(
-          child: ColoredBox(
-            color: colorScheme.primary,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: EmployeeHomeView.maxContentWidth,
-                ),
-                child: EmployeeProfileHero(
-                  user: user,
-                  greeting: EmployeeTimeFormat.greeting(widget.now()),
-                ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: EmployeeHomeView.maxContentWidth,
+              ),
+              child: EmployeeProfileHero(
+                user: user,
+                greeting: EmployeeTimeFormat.greeting(widget.now()),
               ),
             ),
           ),
         ),
         SliverToBoxAdapter(
-          child: Stack(
+          child: StaggeredEntranceList(
             children: [
-              // Red band behind the today card. It stays still: only the
-              // cards animate in, so no white gap opens under the header.
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: AppSpacing.massive,
-                child: DecoratedBox(
-                  key: EmployeeHomeView.headerBandKey,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary,
-                    borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(AppRadius.xl),
-                    ),
-                  ),
+              _constrained(
+                context,
+                TodayAttendanceCard(
+                  nopek: widget.user.nopek,
+                  onOpenAttendance: widget.onOpenAttendance,
+                  now: widget.now,
                 ),
               ),
-              StaggeredEntranceList(
-                children: [
-                  _constrained(
-                    context,
-                    TodayAttendanceCard(
-                      onOpenAttendance: widget.onOpenAttendance,
-                      now: widget.now,
-                    ),
-                  ),
-                  _constrained(context, const AttendanceSummary()),
-                  _constrained(
-                    context,
-                    QuickAccessSection(
-                      onNavigateToAttendance: widget.onOpenAttendance,
-                      onNavigateToRequests: widget.onOpenRequests,
-                      onNavigateToHistory: widget.onOpenHistory,
-                    ),
-                  ),
-                  _constrained(
-                    context,
-                    RecentActivitySection(
-                      activities: const [],
-                      onSeeAllTap: widget.onOpenHistory,
-                    ),
-                  ),
-                ],
+              _constrained(context, const AttendanceSummary()),
+              _constrained(
+                context,
+                QuickAccessSection(
+                  onNavigateToAttendance: widget.onOpenAttendance,
+                  onNavigateToRequests: widget.onOpenRequests,
+                  onNavigateToHistory: widget.onOpenHistory,
+                ),
+              ),
+              _constrained(
+                context,
+                RecentActivitySection(
+                  onSeeAllTap: widget.onOpenHistory,
+                  service: widget.historyService,
+                  now: widget.now,
+                ),
               ),
             ],
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.section)),
+        // Clears the floating navigation bar.
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: AppSpacing.section + MediaQuery.paddingOf(context).bottom,
+          ),
+        ),
       ],
     );
   }

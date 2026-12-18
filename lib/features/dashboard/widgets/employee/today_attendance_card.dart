@@ -1,16 +1,26 @@
 import 'dart:async';
 
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
+import 'package:e_presensimobile/features/attendance/data/attendance_service.dart';
+import 'package:e_presensimobile/features/attendance/models/attendance_today.dart';
+import 'package:e_presensimobile/features/attendance/widgets/attendance_status_parts.dart';
+import 'package:e_presensimobile/features/auth/presentation/sign_in_again.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_time_format.dart';
+import 'package:e_presensimobile/shared/data/api_client.dart';
+import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 
 /// "Presensi hari ini" card: today's date, the device clock, the attendance
 /// status and the screen's single primary action.
 ///
-/// The backend has no attendance-status endpoint yet, so status and the
-/// check-in/out slots are shown as "not available" instead of invented values.
+/// The status is loaded from the server, again each time Beranda is opened and
+/// when the date changes.
 class TodayAttendanceCard extends StatefulWidget {
   final VoidCallback onOpenAttendance;
+
+  /// Employee number of the signed-in user.
+  final String? nopek;
+  final AttendanceService? service;
 
   /// Clock source; injectable for tests.
   final DateTime Function() now;
@@ -18,6 +28,8 @@ class TodayAttendanceCard extends StatefulWidget {
   const TodayAttendanceCard({
     super.key,
     required this.onOpenAttendance,
+    required this.nopek,
+    this.service,
     this.now = DateTime.now,
   });
 
@@ -29,6 +41,19 @@ class _TodayAttendanceCardState extends State<TodayAttendanceCard> {
   Timer? _timer;
   late DateTime _now;
 
+  late final AttendanceService _service =
+      widget.service ?? ApiAttendanceService(nopek: widget.nopek);
+
+  /// Both null while loading.
+  AttendanceToday? _today;
+  ApiException? _error;
+
+  /// Latest request; older answers are ignored.
+  int _request = 0;
+
+  bool _isInitialized = false;
+  int? _activationToken;
+
   @override
   void initState() {
     super.initState();
@@ -36,11 +61,48 @@ class _TodayAttendanceCardState extends State<TodayAttendanceCard> {
     _scheduleNextMinute();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = StaggeredTabActivationScope.maybeOf(context);
+    if (!_isInitialized || token != _activationToken) _load();
+    _isInitialized = true;
+    _activationToken = token;
+  }
+
+  /// The loaded status stays visible while it is loaded again.
+  Future<void> _load() async {
+    final request = ++_request;
+    setState(() => _error = null);
+    AttendanceToday? today;
+    ApiException? error;
+    try {
+      today = await _service.getToday();
+    } on ApiException catch (failure) {
+      error = failure;
+    }
+    if (!mounted || request != _request) return;
+    setState(() {
+      _today = today;
+      _error = error;
+    });
+  }
+
+  void _onMinute() {
+    final previous = _now;
+    setState(() => _now = widget.now());
+    if (_now.day != previous.day) {
+      // Yesterday's status must not be shown as today's.
+      _today = null;
+      _load();
+    }
+  }
+
   void _scheduleNextMinute() {
     final secondsLeft = 60 - _now.second;
     _timer = Timer(Duration(seconds: secondsLeft), () {
       if (!mounted) return;
-      setState(() => _now = widget.now());
+      _onMinute();
       _scheduleNextMinute();
     });
   }
@@ -57,8 +119,18 @@ class _TodayAttendanceCardState extends State<TodayAttendanceCard> {
     final textTheme = theme.textTheme;
     final colorScheme = theme.colorScheme;
     const tabular = [FontFeature.tabularFigures()];
+    final today = _today;
+    final error = _error;
+    final status = error != null
+        ? AttendanceDayStatus.unavailable
+        : today == null
+        ? AttendanceDayStatus.loading
+        : AttendanceDayStatus.of(today);
 
+    // Not a semantics container, so loose text is not hoisted ahead of the
+    // card's header in screen-reader order.
     return Card(
+      semanticContainer: false,
       child: Padding(
         padding: AppSpacing.card,
         child: Column(
@@ -93,13 +165,20 @@ class _TodayAttendanceCardState extends State<TodayAttendanceCard> {
                       fontFeatures: tabular,
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.md),
-                  const _StatusPill(label: 'Status presensi belum tersedia'),
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.md),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AttendanceStatusPill(status: status),
+            ),
+            if (error != null) ..._buildError(error),
             const SizedBox(height: AppSpacing.lg),
-            const _CheckTimesRow(),
+            AttendanceCheckTimes(
+              checkIn: today?.checkIn,
+              checkOut: today?.checkOut,
+            ),
             const SizedBox(height: AppSpacing.lg),
             // Minimum (not fixed) height: the label wraps at large text sizes.
             ConstrainedBox(
@@ -118,132 +197,28 @@ class _TodayAttendanceCardState extends State<TodayAttendanceCard> {
       ),
     );
   }
-}
 
-/// Neutral status pill: icon + text, never color alone.
-class _StatusPill extends StatelessWidget {
-  final String label;
-
-  const _StatusPill({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer,
-        borderRadius: AppRadius.chip,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: AppSizes.iconSm,
-            color: colorScheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              label,
-              style: textTheme.labelMedium?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CheckTimesRow extends StatelessWidget {
-  const _CheckTimesRow();
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-        borderRadius: AppRadius.control,
-      ),
-      child: const IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _CheckTimeSlot(label: 'Masuk', icon: Icons.login_rounded),
-            ),
-            VerticalDivider(width: 1, thickness: 1),
-            Expanded(
-              child: _CheckTimeSlot(
-                label: 'Pulang',
-                icon: Icons.logout_rounded,
-              ),
-            ),
-          ],
+  List<Widget> _buildError(ApiException error) {
+    final theme = Theme.of(context);
+    final signedOut = error.kind == ApiErrorKind.signedOut;
+    return [
+      const SizedBox(height: AppSpacing.sm),
+      Text(
+        error.message,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ),
-    );
-  }
-}
-
-class _CheckTimeSlot extends StatelessWidget {
-  final String label;
-  final IconData icon;
-
-  const _CheckTimeSlot({required this.label, required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Semantics(
-      container: true,
-      label: 'Jam ${label.toLowerCase()} belum tersedia',
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: AppSizes.iconSm,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                '--:--',
-                style: textTheme.titleMedium?.copyWith(
-                  color: colorScheme.secondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
+      // A refusal (e.g. no NOPEK) does not change by asking again.
+      if (error.kind != ApiErrorKind.refused)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: signedOut ? () => signInAgain(context) : _load,
+            icon: Icon(signedOut ? Icons.login_rounded : Icons.refresh_rounded),
+            label: Text(signedOut ? 'Login ulang' : 'Coba lagi'),
           ),
         ),
-      ),
-    );
+    ];
   }
 }

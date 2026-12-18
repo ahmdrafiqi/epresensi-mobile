@@ -4,6 +4,8 @@
 > Read with `../MASTER.md`. References: the approved `dashboard-manager.md` and the Pekerja home (`lib/features/dashboard/widgets/employee/`).
 > Code today: `lib/features/dashboard/views/dashboard_pengawas.dart` (Beranda) and `lib/features/approval/views/approval_page.dart` (tab "Approval").
 
+> **Update 2026-12-19:** `PengawasValidationNotice` was replaced by `ApprovalShortcut` ("Buka validasi", opens tab Validasi), and the Validasi tab now lists and decides requests. See `persetujuan.md`; it overrides the notice and Validasi rules below.
+
 ## 0. Implementation (approved decisions P1–P9)
 
 ### Final structure

@@ -1,30 +1,39 @@
-import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'dart:async';
+
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/attendance/data/attendance_capture_service.dart';
+import 'package:e_presensimobile/features/attendance/data/attendance_service.dart';
 import 'package:e_presensimobile/features/attendance/models/attendance_capture.dart';
+import 'package:e_presensimobile/features/attendance/models/attendance_today.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
+import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-const _localOnlyNotice =
-    'Waktu dan lokasi berasal dari perangkat. Data presensi hanya tersimpan '
-    'di perangkat ini dan belum dikirim ke server.';
+const _sentDataNotice =
+    'Yang dikirim ke server hanya jam presensi dari perangkat. Foto dan '
+    'lokasi diperiksa di perangkat dan belum dikirim.';
 
 Future<void> _pumpPage(
   WidgetTester tester,
   FakeAttendanceCaptureService service, {
   TargetPlatform? platform,
+  FakeAttendanceService? server,
+  DateTime Function()? now,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      routes: {'/login': (_) => const Text('Halaman login')},
       theme: platform == null
           ? AppTheme.lightTheme
           : AppTheme.lightTheme.copyWith(platform: platform),
       home: Scaffold(
         body: AttendancePage(
           captureService: service,
-          now: () => DateTime(2026, 12, 6, 8, 42),
+          attendanceService: server ?? FakeAttendanceService(),
+          now: now ?? () => DateTime(2026, 12, 6, 8, 42),
         ),
       ),
     ),
@@ -44,14 +53,15 @@ FilledButton _primaryButton(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byType(FilledButton));
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('initial state: status, steps and local-only notice, no '
+  testWidgets('initial state: status, steps and sent-data notice, no '
       'sample data', (tester) async {
     await _pumpPage(tester, FakeAttendanceCaptureService());
 
     final header = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
-    expect(header.backgroundColor, AppColors.primaryRed);
+    expect(header.backgroundColor, Colors.transparent);
     expect(find.byTooltip('Notifikasi'), findsOneWidget);
 
     expect(find.text('Presensi hari ini'), findsOneWidget);
@@ -59,7 +69,7 @@ void main() {
     expect(find.text('08:42'), findsOneWidget);
     expect(find.text('Belum absen masuk'), findsOneWidget);
     expect(find.text('--:--'), findsNWidgets(2));
-    expect(find.text(_localOnlyNotice), findsOneWidget);
+    expect(find.text(_sentDataNotice), findsOneWidget);
 
     // One primary action; check-out is not offered before check-in.
     expect(find.byType(FilledButton), findsOneWidget);
@@ -94,11 +104,10 @@ void main() {
     expect(find.text('Konfirmasi Absen Masuk'), findsOneWidget);
 
     await _tapText(tester, 'Konfirmasi Absen Masuk');
-    expect(find.text('Absen masuk belum terkirim'), findsOneWidget);
+    expect(find.text('Sudah absen masuk'), findsOneWidget);
+    expect(find.text('07:31'), findsOneWidget);
     expect(
-      find.text(
-        'Absen masuk tersimpan di perangkat. Data belum dikirim ke server.',
-      ),
+      find.text('Absen Masuk berhasil dicatat di server.'),
       findsOneWidget,
     );
     expect(find.text('--:--'), findsOneWidget); // Pulang only
@@ -111,15 +120,15 @@ void main() {
     expect(find.text('Langkah absen pulang'), findsOneWidget);
 
     await _tapText(tester, 'Konfirmasi Absen Pulang');
-    expect(find.text('Presensi tersimpan di perangkat'), findsOneWidget);
+    expect(find.text('Sudah absen pulang'), findsOneWidget);
     expect(find.text('--:--'), findsNothing);
     expect(find.text('Presensi hari ini selesai'), findsOneWidget);
     expect(_primaryButton(tester).onPressed, isNull);
-    expect(find.text(_localOnlyNotice), findsOneWidget);
+    expect(find.text(_sentDataNotice), findsOneWidget);
   });
 
   testWidgets('screen reader: each step reads with its own details, the '
-      'local-only notice is a separate node', (tester) async {
+      'sent-data notice is a separate node', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pumpPage(tester, FakeAttendanceCaptureService());
     await _tapText(tester, 'Absen Masuk');
@@ -141,7 +150,7 @@ void main() {
       findsOneWidget,
     );
     // Exact match: not merged into the card header or any other text.
-    expect(find.bySemanticsLabel(_localOnlyNotice), findsOneWidget);
+    expect(find.bySemanticsLabel(_sentDataNotice), findsOneWidget);
     expect(find.bySemanticsLabel('Status: Belum absen masuk'), findsOneWidget);
     semantics.dispose();
   });
@@ -183,6 +192,44 @@ void main() {
     await _tapText(tester, 'Coba lagi');
     expect(service.photoRequests, 1);
     expect(find.text('Konfirmasi Absen Masuk'), findsOneWidget);
+  });
+
+  const mocked = AttendanceCaptureException(
+    'Lokasi palsu terdeteksi (test).',
+    kind: AttendanceCaptureErrorKind.mockedLocation,
+  );
+
+  testWidgets('fake location blocks the camera until it is gone', (
+    tester,
+  ) async {
+    final service = FakeAttendanceCaptureService(locationFailure: mocked);
+    await _pumpPage(tester, service);
+
+    await _tapText(tester, 'Absen Masuk');
+    expect(service.photoRequests, 0);
+    expect(find.text('Lokasi palsu'), findsOneWidget);
+    expect(find.text(mocked.message), findsOneWidget);
+    expect(find.text('Konfirmasi Absen Masuk'), findsNothing);
+
+    service.locationFailure = null;
+    await _tapText(tester, 'Coba lagi');
+    expect(find.text('Lokasi palsu'), findsNothing);
+    expect(find.text('Konfirmasi Absen Masuk'), findsOneWidget);
+  });
+
+  testWidgets('fake location on refresh discards the pending capture', (
+    tester,
+  ) async {
+    final service = FakeAttendanceCaptureService();
+    await _pumpPage(tester, service);
+    await _tapText(tester, 'Absen Masuk');
+    expect(find.text('Konfirmasi Absen Masuk'), findsOneWidget);
+
+    service.locationFailure = mocked;
+    await _tapText(tester, 'Perbarui lokasi');
+    expect(find.text('Konfirmasi Absen Masuk'), findsNothing);
+    expect(find.text('Bukti presensi'), findsNothing);
+    expect(find.text('Coba lagi'), findsOneWidget);
   });
 
   testWidgets('GPS off offers the location settings', (tester) async {
@@ -267,6 +314,125 @@ void main() {
     await _tapText(tester, 'Perbarui lokasi');
     expect(service.locationRequests, 2);
     expect(service.photoRequests, 1);
+  });
+
+  testWidgets('status comes from the server', (tester) async {
+    final server = FakeAttendanceService()
+      ..today = AttendanceToday(checkIn: DateTime(2026, 12, 6, 7, 5));
+    await _pumpPage(tester, FakeAttendanceCaptureService(), server: server);
+    expect(find.text('Sudah absen masuk'), findsOneWidget);
+    expect(find.text('07:05'), findsOneWidget);
+    expect(find.text('Absen Pulang'), findsOneWidget);
+    expect(find.text('Absen Masuk'), findsNothing);
+  });
+
+  testWidgets('no attendance while the status is unknown; reload works', (
+    tester,
+  ) async {
+    final server = FakeAttendanceService()..loadFailure = _offline;
+    await _pumpPage(tester, FakeAttendanceCaptureService(), server: server);
+    expect(find.text('Status belum dapat dimuat'), findsOneWidget);
+    expect(find.text('Langkah absen masuk'), findsOneWidget);
+    expect(find.text(_offline.message), findsOneWidget);
+    expect(find.text('Absen Masuk'), findsNothing);
+
+    server.loadFailure = null;
+    await _tapText(tester, 'Muat ulang status');
+    expect(find.text('Absen Masuk'), findsOneWidget);
+  });
+
+  testWidgets('refused: message shown, evidence kept for another try', (
+    tester,
+  ) async {
+    final server = FakeAttendanceService()
+      ..sendFailure = const ApiException(
+        'Blokir: Anda sedang dalam masa Cuti Tahunan.',
+        kind: ApiErrorKind.refused,
+      );
+    await _pumpPage(tester, FakeAttendanceCaptureService(), server: server);
+    await _tapText(tester, 'Absen Masuk');
+    await _tapText(tester, 'Konfirmasi Absen Masuk');
+    expect(find.text('Belum terkirim'), findsOneWidget);
+    expect(find.textContaining('Blokir: Anda sedang'), findsOneWidget);
+    expect(find.text('Belum absen masuk'), findsOneWidget);
+
+    server.sendFailure = null;
+    await _tapText(tester, 'Konfirmasi Absen Masuk');
+    expect(find.text('Sudah absen masuk'), findsOneWidget);
+    expect(find.text('Belum terkirim'), findsNothing);
+  });
+
+  testWidgets('answer lost after saving: not sent a second time', (
+    tester,
+  ) async {
+    final server = FakeAttendanceService()
+      ..sendFailure = _offline
+      ..savesBeforeFailing = true;
+    await _pumpPage(tester, FakeAttendanceCaptureService(), server: server);
+    await _tapText(tester, 'Absen Masuk');
+    await _tapText(tester, 'Konfirmasi Absen Masuk');
+    expect(server.sent, ['in']);
+    expect(find.text('Sudah absen masuk'), findsOneWidget);
+    expect(find.text('Absen Pulang'), findsOneWidget);
+  });
+
+  testWidgets('offline while sending: status must load before retrying', (
+    tester,
+  ) async {
+    final server = FakeAttendanceService();
+    await _pumpPage(tester, FakeAttendanceCaptureService(), server: server);
+    await _tapText(tester, 'Absen Masuk');
+    server
+      ..sendFailure = _offline
+      ..loadFailure = _offline;
+    await _tapText(tester, 'Konfirmasi Absen Masuk');
+    expect(find.text('Konfirmasi Absen Masuk'), findsNothing);
+
+    server
+      ..sendFailure = null
+      ..loadFailure = null;
+    await _tapText(tester, 'Muat ulang status');
+    await _tapText(tester, 'Konfirmasi Absen Masuk');
+    expect(server.sent, ['in', 'in']);
+    expect(find.text('Sudah absen masuk'), findsOneWidget);
+  });
+
+  testWidgets('sending: busy, cannot be pressed twice', (tester) async {
+    final server = FakeAttendanceService();
+    await _pumpPage(tester, FakeAttendanceCaptureService(), server: server);
+    await _tapText(tester, 'Absen Masuk');
+    final gate = server.gate = Completer<void>();
+    await tester.ensureVisible(find.text('Konfirmasi Absen Masuk'));
+    await tester.tap(find.text('Konfirmasi Absen Masuk'));
+    await tester.pump();
+    expect(find.text('Mengirim presensi…'), findsOneWidget);
+    expect(find.text('Mengirim ke server…'), findsOneWidget);
+    expect(find.text('Ambil ulang foto dan lokasi'), findsNothing);
+    expect(_primaryButton(tester).onPressed, isNull);
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(server.sent, ['in']);
+  });
+
+  testWidgets('expired session offers to sign in again', (tester) async {
+    final server = FakeAttendanceService()
+      ..loadFailure = const ApiException.signedOut();
+    await _pumpPage(tester, FakeAttendanceCaptureService(), server: server);
+    expect(find.textContaining('Sesi Anda sudah berakhir'), findsOneWidget);
+    await _tapText(tester, 'Login ulang');
+    expect(find.text('Halaman login'), findsOneWidget);
+  });
+
+  testWidgets('left open overnight: status is reloaded first', (tester) async {
+    var now = DateTime(2026, 12, 6, 8, 42);
+    final server = FakeAttendanceService();
+    final capture = FakeAttendanceCaptureService();
+    await _pumpPage(tester, capture, server: server, now: () => now);
+    now = DateTime(2026, 12, 7, 7);
+    server.today = AttendanceToday(checkIn: DateTime(2026, 12, 7, 6, 50));
+    await _tapText(tester, 'Absen Masuk');
+    expect(capture.photoRequests, 0);
+    expect(find.text('Absen Pulang'), findsOneWidget);
   });
 
   test('error kinds map to the matching settings screen', () {
@@ -426,6 +592,48 @@ class _Device {
   final Size size;
   final double top;
   final double bottom;
+}
+
+const _offline = ApiException(
+  'Tidak dapat terhubung (test).',
+  kind: ApiErrorKind.noAnswer,
+);
+
+/// In-memory server record for one employee.
+class FakeAttendanceService implements AttendanceService {
+  AttendanceToday today = const AttendanceToday();
+  ApiException? loadFailure;
+  ApiException? sendFailure;
+  bool savesBeforeFailing = false;
+  Completer<void>? gate;
+  final sent = <String>[];
+
+  @override
+  Future<AttendanceToday> getToday() async {
+    if (loadFailure case final failure?) throw failure;
+    return today;
+  }
+
+  @override
+  Future<AttendanceToday> checkIn() =>
+      _send('in', AttendanceToday(checkIn: DateTime(2026, 12, 6, 7, 31)));
+
+  @override
+  Future<AttendanceToday> checkOut() => _send(
+    'out',
+    AttendanceToday(
+      checkIn: today.checkIn,
+      checkOut: DateTime(2026, 12, 6, 16, 2),
+    ),
+  );
+
+  Future<AttendanceToday> _send(String kind, AttendanceToday result) async {
+    sent.add(kind);
+    await gate?.future;
+    if (sendFailure == null || savesBeforeFailing) today = result;
+    if (sendFailure case final failure?) throw failure;
+    return today;
+  }
 }
 
 class FakeAttendanceCaptureService implements AttendanceCaptureService {

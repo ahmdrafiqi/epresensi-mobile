@@ -36,8 +36,9 @@ Dokumen ini untuk tim backend (Laravel). Isinya: API apa saja yang dibutuhkan ap
 |---|---|
 | **Sudah dipakai Flutter** (kontrak sudah berjalan, jangan diubah tanpa koordinasi) | `POST /login`, `GET /me`, `POST /logout` |
 | **Dibutuhkan sekarang** (UI sudah jadi, menunggu API) | Presensi hari ini, absen masuk, absen pulang, riwayat presensi, ringkasan riwayat, ringkasan dashboard, kirim pengajuan cuti/izin, notifikasi |
+| **Dibutuhkan untuk fitur baru** (UI sudah jadi, menunggu API) | Lupa password dengan OTP: A4 |
 | **Dibutuhkan nanti** (UI belum dibuat, tapi pasti diperlukan) | Daftar dan detail pengajuan saya |
-| **Menunggu keputusan bisnis** | Persetujuan Manager, validasi Pengawas, pembatalan pengajuan, lembur, deteksi Fake GPS |
+| **Menunggu keputusan bisnis** | Batas tim dan tahapan persetujuan (Manager, Pengawas), pembatalan pengajuan, lembur |
 
 Tiga role yang dikenali aplikasi: `pekerja`, `manager`, `pengawas`. Role lama `karyawan` otomatis dibaca sebagai `pekerja` oleh Flutter. Role lain ditolak dengan pesan "Role akun tidak didukung" (`lib/shared/models/user_model.dart`, `lib/app/router/app_router.dart`).
 
@@ -46,11 +47,13 @@ Tiga role yang dikenali aplikasi: `pekerja`, `manager`, `pengawas`. Role lama `k
 ## 2. Kondisi integrasi saat ini
 
 - **Base URL (development):** `https://api.sinergi.ftseisiak.com/api`. Bisa diganti saat build dengan `--dart-define=API_BASE_URL=...`. Build rilis wajib HTTPS (`lib/app/router/app_router.dart`).
-- **Endpoint yang sudah dipanggil Flutter:** hanya `POST /login`, `GET /me`, `POST /logout` (`lib/features/auth/data/auth_service.dart`).
+- **Endpoint yang sudah dipanggil Flutter:** `POST /login`, `GET /me`, `POST /logout` (`auth_service.dart`); `GET /attendance/today` dan `GET /attendance/history` (**keduanya belum ada di server**), `POST /clockin`, `POST /clockout` (`attendance_service.dart`); `GET` dan `POST /absensi/approval-requests` (`leave_request_service.dart`); `GET /absensi/history`, `POST /absensi/approve/{id}`, `POST /absensi/reject/{id}` (`approval_service.dart`).
 - **Belum terhubung ke server:**
-  - Halaman **Presensi**: GPS dan foto sudah diambil, tetapi hasilnya hanya disimpan di layar dengan pesan "Absen masuk tersimpan di perangkat. Data belum dikirim ke server." (`lib/features/attendance/views/attendance_page.dart`).
-  - Halaman **Pengajuan**: form sudah divalidasi, tetapi saat dikirim muncul pesan "Pengajuan belum dapat dikirim karena layanan pengajuan belum tersedia." (`lib/features/requests/views/submission_page.dart`).
-  - **Riwayat**, **Ringkasan Kehadiran**, **Aktivitas Terbaru**, **Presensi hari ini** di dashboard, dan **Notifikasi**: semuanya menampilkan keadaan kosong / "belum tersedia". Tidak ada data contoh.
+  - Halaman **Presensi**: jam masuk dan pulang sudah dikirim, tetapi **foto dan lokasi belum**, karena `clockin`/`clockout` belum menerimanya (lihat bagian C).
+  - Halaman **Pengajuan**: sudah terhubung, tetapi **lampiran belum** karena server belum menerimanya (lihat bagian F).
+  - Halaman **Riwayat** sudah memanggil `GET /attendance/history` (**belum ada di server**, lihat D1).
+  - **Presensi hari ini** (ketiga dashboard) dan **Aktivitas Terbaru** sudah memanggil C1 dan D1, dan terisi begitu keduanya tersedia.
+  - **Ringkasan Kehadiran** dan **Notifikasi**: menampilkan "belum tersedia". Tidak ada data contoh.
 - **Catatan:** saat analisis ini, `POST /login` di server development mengembalikan HTTP 500 (juga untuk body kosong). Seharusnya body kosong menghasilkan 422. Mohon dicek.
 
 ---
@@ -268,16 +271,180 @@ Dipakai oleh `/login` dan `/me` (`lib/shared/models/user_model.dart`).
 - **Response 200:** `{ "status": "success", "message": "Logout berhasil" }`
 - Jika logout gagal di server, Flutter tetap menghapus sesi lokal dan menampilkan pesan dari `message`.
 
+#### A4. Lupa password dengan kode OTP — *baru, belum ada di backend*
+
+- **Keputusan (19 Desember 2026):** aplikasi mobile memakai **kode OTP 6 digit lewat email**. Semua langkah selesai di dalam aplikasi.
+- **Role:** publik (belum login). **Content-Type:** `application/json`.
+- **Dipakai di:** `lib/features/auth/presentation/forgot_password_screen.dart`, `password_otp_service.dart`. Fitur ini dinyalakan dengan `PASSWORD_OTP_ENABLED=true` saat build; bawaannya mati sampai API siap.
+- **Endpoint lama** `POST /forgot-password/send-link` dan `POST /forgot-password/reset` **tidak dipakai mobile dan tidak perlu diubah untuk fitur ini**. Nama endpoint di bawah adalah usulan.
+
+**Alur:**
+
+1. Pengguna mengisi email → `POST /api/password-otp/request`
+2. Pengguna mengisi kode 6 digit → `POST /api/password-otp/verify` → Flutter menerima `reset_token`
+3. Pengguna mengisi password baru dua kali → `POST /api/password-otp/reset` → kembali ke Login
+
+##### A4.1 Minta kode — `POST /api/password-otp/request`
+
+Dipakai juga untuk tombol "Kirim ulang".
+
+```json
+{ "email": "andi@contoh.com" }
+```
+
+Response 200, **sama persis untuk email terdaftar maupun tidak**:
+
+```json
+{
+  "status": "success",
+  "message": "Jika email terdaftar, kode verifikasi akan dikirim.",
+  "data": { "expires_in": 600, "resend_in": 60 }
+}
+```
+
+`expires_in` dan `resend_in` dalam detik. Flutter memakainya untuk hitung mundur.
+
+| Kode | Kapan |
+|---|---|
+| 422 | Email kosong atau formatnya salah |
+| 429 | Meminta ulang sebelum 60 detik, atau melewati batas. Berlaku sama untuk email yang tidak terdaftar. Sertakan header `Retry-After` |
+
+##### A4.2 Periksa kode — `POST /api/password-otp/verify`
+
+```json
+{ "email": "andi@contoh.com", "code": "048213" }
+```
+
+`code` dikirim sebagai **string**, agar angka 0 di depan tidak hilang.
+
+```json
+{
+  "status": "success",
+  "message": "Kode benar.",
+  "data": { "reset_token": "acak-minimal-40-karakter", "expires_in": 600 }
+}
+```
+
+| Kode | Kapan | `message` |
+|---|---|---|
+| 422 | Kode salah, kedaluwarsa, sudah dipakai, atau email tidak terdaftar | "Kode salah atau sudah kedaluwarsa." (satu pesan untuk semuanya) |
+| 429 | Sudah 5 kali salah; kode dibatalkan | "Terlalu banyak percobaan. Minta kode baru." |
+
+##### A4.3 Simpan password baru — `POST /api/password-otp/reset`
+
+```json
+{
+  "email": "andi@contoh.com",
+  "reset_token": "acak-minimal-40-karakter",
+  "password": "passwordBaru1",
+  "password_confirmation": "passwordBaru1"
+}
+```
+
+```json
+{ "status": "success", "message": "Password berhasil diganti. Silakan login." }
+```
+
+| Kode | Kapan |
+|---|---|
+| 422 | Password kurang dari 8 karakter, konfirmasi berbeda, atau `reset_token` tidak valid/kedaluwarsa |
+
+Response ini tidak mengirim token login. Pengguna login ulang dengan password baru.
+
+##### Aturan keamanan
+
+| Hal | Ketentuan |
+|---|---|
+| Pembuatan kode | Acak secara kriptografis: `str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT)` |
+| Penyimpanan | Kode disimpan sebagai hash, begitu juga `reset_token`. Jangan simpan atau tulis ke log dalam bentuk asli |
+| Masa berlaku | Kode 10 menit; `reset_token` 10 menit |
+| Sekali pakai | Kode hangus setelah benar, `reset_token` hangus setelah password diganti. Kode baru membatalkan kode dan `reset_token` lama |
+| Percobaan | Maksimal 5 kali salah per kode. Penambahan hitungan harus atomik, supaya permintaan bersamaan tidak melewati batas |
+| Batas permintaan | Per email: 1 kali per 60 detik dan 5 kali per jam. Tambahkan juga batas per alamat IP |
+| Setelah berhasil | Hapus semua sesi pengguna: `$user->tokens()->delete()` |
+| Kerahasiaan akun | Jangan membedakan email terdaftar dan tidak, baik lewat pesan, kode status, maupun lama respons (kirim email lewat queue) |
+
+##### Data yang perlu disimpan
+
+Tabel baru, misalnya `password_otps`: email, hash kode, waktu kedaluwarsa kode, jumlah percobaan salah, hash `reset_token`, waktu kedaluwarsa `reset_token`, waktu dibuat. Sebaiknya jangan memakai tabel `password_reset_tokens`, karena dipakai alur link yang lama.
+
+##### Yang perlu diperbaiki di backend
+
+Hasil membaca kode `sinergi` pada 19 Desember 2026. Server online bisa saja memakai versi atau pengaturan berbeda.
+
+**1. Error handler mengubah semua error menjadi 500 (wajib, kerjakan pertama).** Di `bootstrap/app.php`, `render(function (\Throwable $e, ...))` menangkap semua error API, termasuk validasi (422), batas permintaan (429), dan 404. Akibatnya pesan "Kode salah" tidak akan pernah sampai ke pengguna. Ini juga menjelaskan mengapa `POST /login` dengan body kosong menghasilkan 500 (Q16), dan kode yang sama membuat login dengan password salah menghasilkan 500. Usulan:
+
+```php
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+
+$exceptions->render(function (\Throwable $e, Request $request) {
+    // Biarkan Laravel mengirim status aslinya (422, 429, 404, 403, ...).
+    if ($e instanceof ValidationException
+        || $e instanceof HttpExceptionInterface
+        || $e instanceof HttpResponseException) {
+        return null;
+    }
+
+    if ($request->is('api/*')) {
+        // ... response 500 yang sudah ada
+    }
+});
+```
+
+**2. Email harus benar-benar terkirim.** `.env` di salinan lokal memakai `MAIL_MAILER=log`, jadi email hanya masuk ke file log. Server perlu SMTP yang aktif (`MAIL_MAILER=smtp`, host, port, username, password, alamat pengirim).
+
+**3. Queue worker harus berjalan.** `QUEUE_CONNECTION=database`, jadi email yang masuk queue baru terkirim jika `php artisan queue:work` aktif di server (misalnya lewat Supervisor).
+
+**4. Belum ada batas permintaan.** `RouteServiceProvider` berisi limiter `api`, tetapi tidak terdaftar di `bootstrap/providers.php` dan route tidak memakai `throttle`. Definisikan limiter untuk endpoint OTP (misalnya di `AppServiceProvider`) lalu pasang di route. Login sebaiknya ikut dibatasi.
+
+**5. Pesan dalam bahasa Indonesia.** `APP_LOCALE=en` dan folder `lang` belum ada, jadi pesan validasi dan 429 bawaan Laravel berbahasa Inggris. Tulis pesan khusus, karena Flutter menampilkannya langsung.
+
+**6. Matikan debug di server.** Pastikan `APP_DEBUG=false` di server online agar detail error tidak terkirim ke pengguna.
+
+**7. Email akun harus aktif.** Beberapa akun di `Patra.sql` memakai alamat contoh (misalnya `...@example.com`) yang tidak bisa menerima kode.
+
+##### Daftar uji
+
+- [ ] Body kosong → 422, bukan 500
+- [ ] Email terdaftar dan tidak terdaftar → response 200 yang sama; hanya yang terdaftar menerima email
+- [ ] Kirim ulang sebelum 60 detik → 429
+- [ ] Kode berawalan 0 diterima
+- [ ] Kode salah → 422; setelah 5 kali salah, kode yang benar pun ditolak
+- [ ] Kode lewat 10 menit, kode yang sudah dipakai, dan kode lama setelah kirim ulang → 422
+- [ ] Password berhasil diganti → login dengan password baru berhasil, password lama ditolak
+- [ ] Token login lama → 401 di `GET /me`
+- [ ] `reset_token` dipakai dua kali → 422
+
 ### B. Profil
 
 Halaman Profil (`lib/features/profile/presentation/screen/profile_page.dart`) menampilkan: foto (atau inisial), nama, role, email, nomor HP, NOPEK, jabatan, dan tombol Keluar.
 
 - **Semua data diambil dari Objek User** (A1/A2). **Tidak perlu endpoint profil terpisah.**
-- Tidak ada fitur ubah profil, ubah foto, atau ganti password di aplikasi. Jangan dibuat untuk aplikasi ini kecuali tim memutuskan menambah fiturnya.
+- Tidak ada fitur ubah profil, ubah foto, atau ganti password saat sudah login. Jangan dibuat untuk aplikasi ini kecuali tim memutuskan menambah fiturnya.
 - **Foto profil:** kirim URL https lengkap di `profile_photo` yang bisa dibuka langsung oleh aplikasi. Jika foto butuh token untuk diakses, kabari kami (lihat Q12).
-- Tombol "Lupa Password?" di login saat ini hanya menampilkan "Pemulihan password belum tersedia. Hubungi administrator." Tidak ada API yang dibutuhkan.
+- Tombol "Lupa Password?" di login saat ini hanya menampilkan "Pemulihan password belum tersedia. Hubungi administrator." Layar OTP sudah dibuat dan akan menggantikannya setelah API A4 tersedia.
 
 ### C. Presensi
+
+> **Yang dipakai aplikasi sekarang.** C2 dan C3 di bawah belum ada di server, jadi aplikasi memakai endpoint absen yang sudah tersedia:
+>
+> | Kebutuhan | Endpoint | Isi |
+> |---|---|---|
+> | Status hari ini | `GET /attendance/today` (C1) | **Belum ada di server.** Aplikasi sudah siap memakainya; begitu endpoint ini ada, absen langsung berjalan. |
+> | Absen masuk | `POST /clockin` | `nip`, `absent_date`, `absent_time` (WIB), `device_id: "E-Presensi Mobile"` |
+> | Absen pulang | `POST /clockout` | sama |
+>
+> Yang perlu diperbaiki di backend:
+>
+> 0. **PALING MENDESAK: sediakan status presensi untuk pekerja.** `GET /absensi` hanya untuk admin, jadi pekerja mendapat 403 "Akses ditolak. Role Anda tidak memiliki izin." dan presensi di aplikasi berhenti di situ. Jangan membuka `GET /absensi` untuk semua role, karena isinya data seluruh karyawan. Tambahkan `GET /attendance/today` (contoh kode di C1).
+> 1. **Ambil pegawai dari token** di `clockin` dan `clockout`. Login sudah wajib, tetapi `nip` masih diambil dari kiriman, jadi pengguna bisa absen atas nama orang lain.
+> 2. **Pakai jam server.** Sekarang jamnya dikirim dari HP dan bisa diubah pengguna.
+> 3. **Jangan ubah `clockin` kedua menjadi absen pulang** untuk permintaan dari aplikasi. Kembalikan 409. Aplikasi sudah mencegahnya dengan mengecek status dulu.
+> 4. **Terima foto, koordinat, akurasi, dan `is_mocked`** (lihat C2).
+> 5. **Sediakan riwayat presensi milik sendiri** untuk pekerja (lihat D).
+> 6. **Kirim `nopek` (string)** di `/login` dan `/me`. Tanpa itu presensi tidak bisa dikirim.
 
 Alur di aplikasi (`attendance_page.dart`, `attendance_capture_service.dart`):
 
@@ -330,6 +497,53 @@ Aturan di sisi aplikasi saat ini: absen masuk hanya jika belum absen masuk; abse
 
 **Contoh response 200 (belum absen):** sama, dengan `state: "belum_masuk"`, `id`, `check_in_at`, `check_out_at` bernilai `null`.
 
+**Contoh kode Laravel** (belum dijalankan di server; mohon ditinjau). Di `routes/api.php`, bagian "SEMUA ROLE BISA AKSES":
+
+```php
+Route::get('attendance/today', [AbsensiController::class, 'today']);
+```
+
+Di `AbsensiController.php`:
+
+```php
+public function today(Request $request)
+{
+    $nopek = $request->user()->nopek;
+    if (!$nopek) {
+        return response()->json(['status' => 'error', 'message' => 'Akun ini belum memiliki NOPEK.'], 422);
+    }
+
+    $now = Carbon::now();
+    // Sama dengan clockIn: mulai jam 21:00 dihitung jadwal besok.
+    $date = ($now->hour >= 21 ? $now->copy()->addDay() : $now)->toDateString();
+
+    $absensi = Absensi::where('nip', $nopek)
+        ->where(function ($q) use ($date) {
+            $q->whereDate('clock_in_time', $date)
+              ->orWhere(DB::raw('DATE(ADDTIME(clock_in_time, "03:00:00"))'), $date);
+        })
+        ->orderByDesc('clock_in_time')
+        ->first();
+
+    // Shift yang melewati tengah malam dan belum absen pulang.
+    $absensi ??= Absensi::where('nip', $nopek)
+        ->whereNull('clock_out_time')
+        ->where('clock_in_time', '>=', $now->copy()->subHours(16))
+        ->orderByDesc('clock_in_time')
+        ->first();
+
+    return response()->json([
+        'status' => 'success',
+        'data' => [
+            'date' => $date,
+            'state' => !$absensi ? 'belum_masuk' : ($absensi->clock_out_time ? 'sudah_pulang' : 'sudah_masuk'),
+            'check_in_at' => $absensi?->clock_in_time?->toIso8601String(),
+            'check_out_at' => $absensi?->clock_out_time?->toIso8601String(),
+        ],
+    ]);
+}
+```
+
 #### C2. Absen masuk
 
 - **Tujuan:** mencatat presensi masuk dengan lokasi dan foto wajah.
@@ -345,6 +559,7 @@ Aturan di sisi aplikasi saat ini: absen masuk hanya jika belum absen masuk; abse
 | `longitude` | number (desimal) | Ya | -180 s.d. 180. |
 | `accuracy` | number (meter) | Ya | Akurasi GPS dari perangkat. Makin kecil makin akurat. |
 | `location_recorded_at` | string (ISO 8601) | Ya | Waktu perangkat saat koordinat diambil. |
+| `is_mocked` | boolean (`0`/`1`) | Ya | Penanda lokasi palsu dari sistem HP. Dikirim saat fitur kirim presensi dibuat. Lihat catatan Fake GPS di bawah. |
 | `photo` | file (JPEG) | Ya | Foto wajah dari kamera depan. |
 | `photo_taken_at` | string (ISO 8601) | Ya | Waktu perangkat saat foto diambil. |
 
@@ -372,6 +587,7 @@ latitude=1.0456123
 longitude=101.4502211
 accuracy=8.5
 location_recorded_at=2026-12-12T07:41:55+07:00
+is_mocked=0
 photo_taken_at=2026-12-12T07:42:03+07:00
 photo=<file: presensi.jpg, image/jpeg>
 ```
@@ -400,7 +616,7 @@ photo=<file: presensi.jpg, image/jpeg>
 { "status": "error", "message": "Anda sudah absen masuk hari ini." }
 ```
 
-> **Tentang Fake GPS.** Aplikasi saat ini **belum memiliki deteksi Fake GPS**, dan koordinat yang dikirim **tidak bisa dipakai sendirian** untuk membuktikan lokasi asli, karena aplikasi lokasi palsu dapat mengirim koordinat apa pun dengan akurasi yang terlihat wajar. Fitur anti Fake GPS direncanakan sebagai pekerjaan terpisah. Jika nanti ditambahkan, Flutter mungkin mengirim field tambahan, misalnya penanda lokasi palsu dari sistem Android, dan backend perlu menyimpannya serta memutuskan apa yang dilakukan (tolak atau tandai untuk diperiksa). Mohon siapkan tempat untuk itu dan diskusikan aturannya (Q4). Sampai saat itu, jangan menganggap presensi "terverifikasi lokasi" hanya dari koordinat.
+> **Tentang Fake GPS.** Aplikasi **sudah mendeteksi** lokasi palsu lewat penanda dari sistem (Android, dan iOS 15 ke atas) dan memblokir presensi sebelum foto diambil. Pemeriksaan di HP bisa dilewati, misalnya dengan HP yang di-root atau dengan memanggil API langsung, jadi backend tetap perlu memeriksa: (1) identitas diambil dari token, (2) waktu presensi memakai waktu server, (3) `is_mocked` bernilai `true` ditolak dengan **422** dan dicatat, (4) jarak ke lokasi kerja diperiksa setelah aturannya diputuskan (Q2). Karena aplikasi resmi memblokir lebih dulu, `is_mocked` darinya selalu `false`; nilai `false` **bukan bukti** bahwa lokasinya asli.
 
 #### C3. Absen pulang
 
@@ -427,104 +643,148 @@ Halaman Riwayat dipakai semua role (`lib/features/history/views/history_page.dar
 
 Karena rentangnya sudah dihitung di aplikasi, API cukup menerima `start_date` dan `end_date`.
 
-#### D1. Ringkasan riwayat
+#### D1. Riwayat presensi saya
 
-- **Tujuan:** mengisi 6 kotak "Ringkasan": **Hadir, Tepat Waktu, Terlambat, Izin, Cuti, Tanpa Keterangan** (`history_summary_section.dart`).
-- **Method / endpoint:** `GET /api/attendance/summary?start_date=2026-12-07&end_date=2026-12-13`
-- **Role:** `pekerja`, `manager`, `pengawas` (data milik sendiri).
+> **Aplikasi sudah memanggil alamat ini, tetapi alamatnya belum ada di server.** Sampai dibuat, halaman Riwayat menampilkan "Layanan ini belum tersedia di server." `GET /absensi` tidak bisa dipakai karena khusus admin dan berisi data semua karyawan.
 
-**Data dari Flutter (query):**
+- **Tujuan:** mengisi "Ringkasan" dan "Daftar presensi" di halaman Riwayat dengan satu permintaan (`lib/features/history/data/history_service.dart`). Dipakai juga oleh "Aktivitas Terbaru" (E2).
+- **Method / endpoint:** `GET /api/attendance/history?start_date=2026-12-07&end_date=2026-12-13`
+- **Role:** semua role yang login, hanya data milik sendiri. Pegawai diambil dari token.
+- **Validasi:** `start_date` dan `end_date` wajib (`YYYY-MM-DD`), `end_date` ≥ `start_date`. Rentang terpanjang dari aplikasi adalah 1 tahun.
 
-| Field | Tipe | Wajib | Keterangan |
-|---|---|---|---|
-| `start_date` | string (`YYYY-MM-DD`) | Ya | |
-| `end_date` | string (`YYYY-MM-DD`) | Ya | Termasuk tanggal ini. |
+**`data.summary`** (jumlah hari; kirim `null` jika belum bisa dihitung, aplikasi menampilkannya sebagai "—"):
 
-**Validasi backend:** format tanggal benar; `end_date` ≥ `start_date`; rentang maksimal disarankan 1 tahun (366 hari).
+| Field | Kotak di aplikasi |
+|---|---|
+| `present` | Hadir |
+| `on_time` | Tepat Waktu |
+| `late` | Terlambat |
+| `permit` | Izin |
+| `leave` | Cuti |
+| `absent` | Tanpa Keterangan |
 
-**Data yang diterima Flutter:**
+**`data.days`** (satu item per tanggal, terbaru dulu):
 
 | Field | Tipe | Keterangan |
 |---|---|---|
-| `start_date`, `end_date` | string | Rentang yang dipakai server. |
-| `present` | integer | Hadir (jumlah hari). |
-| `on_time` | integer | Tepat Waktu. |
-| `late` | integer | Terlambat. |
-| `permit` | integer | Izin. |
-| `leave` | integer | Cuti. |
-| `absent` | integer | Tanpa Keterangan. |
+| `date` | string (`YYYY-MM-DD`) | Wajib. |
+| `check_in_at` | string (ISO 8601) atau `null` | |
+| `check_out_at` | string (ISO 8601) atau `null` | |
+| `status` | string | `tepat_waktu`, `terlambat`, `izin`, `cuti`, `tanpa_keterangan`, atau `lainnya`. Menentukan warna dan ikon. |
+| `status_label` | string | Teks yang ditampilkan, misalnya "Terlambat (10m), Pulang Cepat". |
 
 **Contoh response 200:**
 
 ```json
 {
   "status": "success",
-  "message": "Data berhasil diambil",
   "data": {
-    "start_date": "2026-12-07",
-    "end_date": "2026-12-13",
-    "present": 4,
-    "on_time": 3,
-    "late": 1,
-    "permit": 1,
-    "leave": 0,
-    "absent": 0
+    "summary": { "present": 1, "on_time": 1, "late": 0, "permit": 1, "leave": 0, "absent": null },
+    "days": [
+      {
+        "date": "2026-12-11",
+        "check_in_at": null,
+        "check_out_at": null,
+        "status": "izin",
+        "status_label": "Izin Sakit"
+      },
+      {
+        "date": "2026-12-10",
+        "check_in_at": "2026-12-10T07:22:10+07:00",
+        "check_out_at": "2026-12-10T16:05:31+07:00",
+        "status": "tepat_waktu",
+        "status_label": "Tepat Waktu"
+      }
+    ]
   }
 }
 ```
 
-Definisi tiap angka perlu dipastikan (Q6): apakah "Hadir" = Tepat Waktu + Terlambat, apakah hari libur/akhir pekan dihitung "Tanpa Keterangan", dan apakah hari yang belum lewat ikut dihitung.
+**Contoh kode Laravel** (belum dijalankan di server; mohon ditinjau). Di `routes/api.php`, bagian "SEMUA ROLE BISA AKSES":
 
-#### D2. Daftar riwayat presensi
+```php
+Route::get('attendance/history', [AbsensiController::class, 'myHistory']);
+```
 
-- **Tujuan:** mengisi bagian "Daftar presensi" di Riwayat, dan "Aktivitas Terbaru" di dashboard Pekerja (lihat E2).
-- **Method / endpoint:** `GET /api/attendance/history?start_date=...&end_date=...&page=1&per_page=20`
-- **Role:** `pekerja`, `manager`, `pengawas` (data milik sendiri).
+Di `AbsensiController.php`:
 
-**Data dari Flutter (query):** `start_date` (wajib), `end_date` (wajib), `page` (opsional, default 1), `per_page` (opsional, default 20, maks 100).
-
-**Data yang diterima Flutter (per item):**
-
-| Field | Tipe | Keterangan |
-|---|---|---|
-| `id` | integer | |
-| `date` | string (`YYYY-MM-DD`) | |
-| `check_in_at` | string (ISO 8601) atau `null` | |
-| `check_out_at` | string (ISO 8601) atau `null` | |
-| `status` | string | `tepat_waktu`, `terlambat`, `izin`, `cuti`, `tanpa_keterangan` (nilai pasti menunggu Q3/Q6). |
-| `status_label` | string | Teks siap tampil, misalnya "Terlambat". |
-
-Urutkan dari tanggal terbaru. Sertakan `meta` pagination (3.5).
-
-**Contoh response 200:**
-
-```json
+```php
+public function myHistory(Request $request)
 {
-  "status": "success",
-  "message": "Data berhasil diambil",
-  "data": [
-    {
-      "id": 881,
-      "date": "2026-12-12",
-      "check_in_at": "2026-12-12T07:42:10+07:00",
-      "check_out_at": "2026-12-12T16:05:31+07:00",
-      "status": "tepat_waktu",
-      "status_label": "Tepat Waktu"
-    },
-    {
-      "id": null,
-      "date": "2026-12-11",
-      "check_in_at": null,
-      "check_out_at": null,
-      "status": "izin",
-      "status_label": "Izin"
+    $request->validate([
+        'start_date' => 'required|date_format:Y-m-d',
+        'end_date' => 'required|date_format:Y-m-d|after_or_equal:start_date',
+    ]);
+
+    $nopek = $request->user()->nopek;
+    if (!$nopek) {
+        return response()->json(['status' => 'error', 'message' => 'Akun ini belum memiliki NOPEK.'], 422);
     }
-  ],
-  "meta": { "current_page": 1, "per_page": 20, "total": 2, "last_page": 1 }
+
+    $start = $request->query('start_date');
+    $end = $request->query('end_date');
+
+    // Pakai perhitungan yang sama dengan laporan admin. Filter 'search'
+    // memakai LIKE, jadi nopek wajib dicocokkan lagi secara tepat.
+    $rows = $this->getFilteredAttendanceData(new Request([
+        'search' => $nopek,
+        'start_date' => $start,
+        'end_date' => $end,
+    ]))->filter(fn ($r) => (string) $r['nopek'] === (string) $nopek
+        && $r['date'] >= $start && $r['date'] <= $end);
+
+    $records = Absensi::whereIn('id', $rows->where('source', 'ABSENSI')->pluck('id'))
+        ->get()->keyBy('id');
+
+    $days = $rows->map(function ($r) use ($records) {
+        $isRequest = $r['source'] === 'REQUEST';
+        $record = $isRequest ? null : $records->get($r['id']);
+        // Tanpa alasan pengajuan: "Izin Sakit (Demam)" menjadi "Izin Sakit".
+        $label = $isRequest
+            ? trim(explode('(', $r['status'])[0])
+            : str_replace(' | ', ', ', $r['status']);
+        $in = $r['status_in'] ?? '';
+
+        return [
+            'date' => $r['date'],
+            'check_in_at' => $record?->clock_in_time?->toIso8601String(),
+            'check_out_at' => $record?->clock_out_time?->toIso8601String(),
+            'status' => match (true) {
+                $isRequest => str_contains($label, 'Cuti') ? 'cuti' : 'izin',
+                str_starts_with($in, 'Tepat Waktu') => 'tepat_waktu',
+                str_starts_with($in, 'Terlambat') => 'terlambat',
+                $in === 'Tidak Hadir' => 'tanpa_keterangan',
+                default => 'lainnya',
+            },
+            'status_label' => $label,
+        ];
+    })->sortByDesc('date')->values();
+
+    $count = fn ($status) => $days->where('status', $status)->count();
+
+    return response()->json([
+        'status' => 'success',
+        'data' => [
+            'summary' => [
+                'present' => $count('tepat_waktu') + $count('terlambat'),
+                'on_time' => $count('tepat_waktu'),
+                'late' => $count('terlambat'),
+                'permit' => $count('izin'),
+                'leave' => $count('cuti'),
+                // Hari tanpa catatan belum dihitung server (Q6).
+                'absent' => null,
+            ],
+            'days' => $days,
+        ],
+    ]);
 }
 ```
 
-> Tampilan baris riwayat di Flutter **belum dibuat** (saat ini hanya keadaan kosong, memuat, dan gagal). Field di atas adalah kebutuhan minimum. Jika backend juga menyimpan foto atau lokasi per presensi, tidak perlu dikirim di daftar; nanti bisa dibuat endpoint detail bila dibutuhkan.
+Catatan:
+
+- `getFilteredAttendanceData` mengembalikan daftar kosong jika terjadi error, sehingga pengguna melihat "Belum ada riwayat". Sebaiknya error diteruskan sebagai 500.
+- Contoh ini menganggap Hadir = Tepat Waktu + Terlambat, dan hari cuti/izin dihitung termasuk akhir pekan. Mohon dipastikan (Q6).
+- Presensi yang masuk lebih dari 4 jam setelah jadwal diberi status "Tidak Hadir" oleh server, jadi tidak masuk hitungan Hadir.
 
 ### E. Dashboard
 
@@ -535,7 +795,7 @@ Ketiga dashboard memakai kartu **Presensi hari ini** yang sama → **C1**. Heade
 - **Tujuan:** mengisi 4 kotak "Ringkasan Kehadiran" di dashboard Pekerja (`lib/features/dashboard/widgets/attendance_summary.dart`):
   - **Rasio kehadiran**
   - **Sisa cuti tahunan**
-  - **Lembur** — saat ini sengaja ditulis "Kosong Sementara" karena fitur lembur belum ada (Q9)
+  - **Lembur** — saat ini ditampilkan "—" karena fitur lembur belum ada (Q9)
   - **Absensi terakhir**
 - **Method / endpoint:** `GET /api/dashboard/summary`
 - **Role:** `pekerja`. (Dashboard Manager dan Pengawas tidak menampilkan kotak ini.)
@@ -568,20 +828,31 @@ Ketiga dashboard memakai kartu **Presensi hari ini** yang sama → **C1**. Heade
 
 #### E2. Aktivitas Terbaru (dashboard Pekerja)
 
-Bagian "Aktivitas Terbaru" menampilkan riwayat presensi terakhir (teks kosongnya: "Riwayat presensi akan muncul di sini"). **Tidak perlu endpoint baru:** Flutter akan memakai **D2** dengan `per_page=5` untuk 30 hari terakhir. Jika tim ingin aktivitas juga memuat pengajuan, kabari kami.
+Bagian "Aktivitas Terbaru" menampilkan 5 catatan presensi terbaru dari 30 hari terakhir. **Tidak perlu endpoint baru:** aplikasi sudah memanggil **D1**, jadi bagian ini terisi begitu D1 tersedia. Jika tim ingin aktivitas juga memuat pengajuan, kabari kami.
 
 #### E3. Dashboard Manager
 
-Isi saat ini: header, Presensi hari ini (**C1**), kotak informasi "Persetujuan tim", dan Akses Cepat (Absensi, Cuti, Izin, Riwayat).
+Isi saat ini: header, Presensi hari ini (**C1**), kotak "Persetujuan tim" yang membuka halaman persetujuan (bagian G), dan Akses Cepat (Absensi, Cuti, Izin, Riwayat).
 
-- Kotak "Persetujuan tim" sengaja **tidak menampilkan angka** sampai alur persetujuan ditetapkan. Jika nanti dibutuhkan jumlah pengajuan menunggu, cukup pakai `meta.total` dari **G1** dengan filter status menunggu. Tidak perlu endpoint khusus.
+- Kotak "Persetujuan tim" **tidak menampilkan angka**, karena `/absensi/history` mengirim semua data sekaligus. Jumlah menunggu bisa ditampilkan setelah ada pagination dan filter status (bagian G nomor 7).
 - Ringkasan tim (jumlah hadir/terlambat anggota tim) **tidak ada di UI** dan tidak perlu dibuat sekarang.
 
 #### E4. Dashboard Pengawas
 
-Isi saat ini: header, Presensi hari ini (**C1**), kotak informasi "Validasi tim belum tersedia", dan Akses Cepat (Absensi, Riwayat). Selain C1 dan Objek User, **tidak ada API yang dibutuhkan sekarang**. Lihat bagian H.
+Isi saat ini: header, Presensi hari ini (**C1**), kotak "Validasi tim" yang membuka tab Validasi (bagian H), dan Akses Cepat (Absensi, Riwayat).
 
 ### F. Pengajuan cuti dan izin
+
+> **Yang dipakai aplikasi sekarang:** `GET` dan `POST /absensi/approval-requests`. "Cuti" dikirim sebagai `Cuti Tahunan`; "Izin" sebagai `Izin Sakit` atau `Izin Khusus`.
+>
+> Yang perlu diperbaiki di backend:
+>
+> 1. **Batasi `GET /absensi/approval-requests`.** Sekarang pekerja menerima pengajuan semua karyawan, termasuk alasan sakit. Aplikasi membuangnya, tetapi datanya tetap terkirim ke HP.
+> 2. **Batasi `PUT` dan `DELETE /absensi/approval-requests/{id}`.** Di kode yang kami baca tidak ada pemeriksaan pemilik, jadi pekerja bisa mengubah atau menghapus pengajuan orang lain.
+> 3. **Ambil pegawai dari token**, bukan dari `nopek` yang dikirim.
+> 4. **Sediakan pengajuan saya dengan semua status** (F2). Setelah diproses, pengajuan tidak bisa lagi dilihat pekerja.
+> 5. **Terima lampiran** (F1), misalnya surat dokter. Kolomnya disembunyikan di aplikasi sampai siap.
+> 6. **Manager belum boleh mengajukan** (403), padahal menu Pengajuan ada di akun Manager. Mohon diputuskan.
 
 Halaman Pengajuan ada di tab **Pengajuan** milik **Pekerja dan Manager**. **Pengawas tidak memiliki tab ini.** (`lib/features/dashboard/widgets/dashboard_navigation_bar.dart`)
 
@@ -714,42 +985,33 @@ attachment=<file: undangan.pdf, application/pdf>   (opsional)
 
 ### G. Persetujuan oleh Manager
 
-**Status: menunggu keputusan bisnis. UI belum dibuat.**
+**Status: sudah terhubung ke API yang ada.** Manager membukanya dari Beranda, "Persetujuan tim" → "Buka persetujuan" (`lib/features/approval/`).
 
-Dashboard Manager saat ini hanya menampilkan informasi "Persetujuan belum tersedia — Pengajuan cuti, izin, dan lembur tim akan tampil di sini setelah …". Belum ada daftar, tombol setuju, atau tombol tolak.
+| # | Method | Endpoint | Dipakai untuk |
+|---|---|---|---|
+| G1 | GET | `/absensi/history` | Daftar semua pengajuan. Aplikasi membaginya menjadi Menunggu (`Pending`) dan Selesai (`Approved`, `Rejected`). |
+| G2 | POST | `/absensi/approve/{id}` | Menyetujui. Body: `reviewer_notes` (string atau `null`; aplikasi membatasi 250 karakter). |
+| G3 | POST | `/absensi/reject/{id}` | Menolak. Body sama dengan G2. |
 
-Sebelum API dibuat, tim perlu memutuskan (Q13):
+Daftar diambil dari `/absensi/history` karena `GET /absensi/approval-requests` menolak Manager (403).
 
-- Siapa "tim" seorang manager: bagaimana relasi atasan–bawahan ditentukan.
-- Pengajuan apa saja yang disetujui manager (cuti, izin, lembur, koreksi presensi).
-- Apakah ada tahapan bertingkat (misalnya pengawas dulu, baru manager).
-- Apakah catatan wajib saat menolak.
+Yang perlu diperbaiki di backend:
 
-Jika keputusannya sudah ada, usulan endpoint:
-
-| # | Method | Endpoint | Tujuan | Role |
-|---|---|---|---|---|
-| G1 | GET | `/api/approvals/leave-requests?status=menunggu&page=1` | Daftar pengajuan anggota tim | `manager` |
-| G2 | GET | `/api/approvals/leave-requests/{id}` | Detail pengajuan anggota tim | `manager` |
-| G3 | POST | `/api/approvals/leave-requests/{id}/approve` | Menyetujui | `manager` |
-| G4 | POST | `/api/approvals/leave-requests/{id}/reject` | Menolak | `manager` |
-
-- **Data G3 / G4 dari Flutter (JSON):** `note` (string, opsional untuk setuju; wajib atau tidak untuk tolak menunggu Q13; maks 250 karakter).
-- **Item G1/G2:** objek pengajuan (F1) ditambah data pemohon: `employee.id`, `employee.name`, `employee.nopek`, `employee.position`, `employee.profile_photo`.
-- **Validasi backend:** pengajuan milik anggota tim manager tersebut (jika tidak → 403/404); status masih `menunggu` (jika sudah diproses → 409); manager tidak boleh menyetujui pengajuannya sendiri.
-- **Response G3/G4:** objek pengajuan terbaru (status, `reviewer_name`, `review_note`, `reviewed_at`).
+1. **Tolak persetujuan atas pengajuan sendiri.** Aplikasi menyembunyikan tombolnya, tetapi server belum memeriksa.
+2. **Batasi ke anggota tim.** Sekarang Manager dan Pengawas melihat dan memutuskan pengajuan semua karyawan, termasuk alasan sakit. Aturannya menunggu Q13 dan Q14.
+3. **Perbaiki pesan kuota tidak cukup.** `processRequest` mencari `'kuota'` huruf kecil, sedangkan pesannya diawali "Kuota", sehingga `message` selalu berisi "Gagal memproses permintaan…". Kirim 422 dengan `message` berisi alasan sebenarnya. Sementara ini aplikasi membaca `error_detail`, jadi **jangan hapus `error_detail` sebelum `message` diperbaiki**.
+4. **Jangan kirim detail error lain** (misalnya error SQL) lewat `error_detail`.
+5. **Cegah dua keputusan bersamaan.** Status diperiksa sebelum transaksi dan tanpa kunci. Baca ulang dengan `lockForUpdate()` di dalam transaksi.
+6. **Kembalikan catatan dan penyetuju** di daftar (`reviewer_notes`, nama penyetuju, waktu diproses). Sekarang catatan tersimpan tetapi tidak bisa ditampilkan.
+7. **Beri halaman (pagination) dan filter status** pada `/absensi/history`. Sekarang semua data dikirim sekaligus.
 
 ### H. Validasi oleh Pengawas
 
-**Status: belum dapat ditentukan.**
-
-- Tab **Validasi** milik Pengawas saat ini hanya halaman informasi: "Fitur validasi tim belum tersedia. Informasi pengajuan dan proses validasi akan ditampilkan setelah alur kerja serta kewenangan Pengawas ditetapkan dan terhubung ke server." (`lib/features/approval/views/approval_page.dart`)
-- Aplikasi **tidak** mengasumsikan Pengawas boleh menyetujui pengajuan, mengajukan cuti/izin, atau mengubah data siapa pun.
-- **Tidak ada API Pengawas yang perlu dibuat sekarang.** Setelah kewenangan ditetapkan (Q14), kami akan menyusun kebutuhannya bersama.
+**Status: sudah terhubung.** Tab **Validasi** memakai halaman dan endpoint yang sama dengan bagian G, karena server mengizinkan role `pengawas`. Apakah Pengawas memang berwenang memutuskan, atau hanya memeriksa sebelum Manager, masih perlu dipastikan (Q14).
 
 ### I. Notifikasi
 
-Ikon lonceng ada di semua halaman utama. Lonceng membuka halaman Notifikasi (`lib/features/notifications/views/notifications_page.dart`). Halaman ini **sudah punya tampilan lengkap** tetapi belum menerima data, sehingga selalu tampil "Belum ada notifikasi".
+Ikon lonceng ada di semua halaman utama. Lonceng membuka halaman Notifikasi (`lib/features/notifications/views/notifications_page.dart`). Halaman ini **sudah punya tampilan lengkap** tetapi belum menerima data, sehingga tampil "Notifikasi belum tersedia" sampai API-nya ada.
 
 Yang sudah ada di UI:
 
@@ -828,24 +1090,25 @@ Kejadian apa yang memicu notifikasi (misalnya pengajuan disetujui/ditolak, pengi
 |---|---|---|---|
 | Semua | Splash (buka aplikasi) | Validasi token tersimpan, data user terbaru | A2 `GET /me` |
 | Semua | Login | Email, password → token dan data user | A1 `POST /login` |
+| Semua | Lupa password | Email → kode OTP → password baru | A4 `POST /password-otp/request`, `/verify`, `/reset` |
 | Pekerja | Dashboard | Header (nama, jabatan, NOPEK, foto) | Objek User (A1/A2) |
 | Pekerja | Dashboard | Presensi hari ini (status, jam masuk/pulang) | C1 `GET /attendance/today` |
 | Pekerja | Dashboard | Ringkasan Kehadiran (rasio, sisa cuti, lembur, absensi terakhir) | E1 `GET /dashboard/summary` (lembur: Q9) |
-| Pekerja | Dashboard | Aktivitas Terbaru | D2 `GET /attendance/history?per_page=5` |
+| Pekerja | Dashboard | Aktivitas Terbaru | D1 `GET /attendance/history` |
 | Pekerja | Presensi | Status hari ini; kirim GPS + foto masuk/pulang | C1, C2 `POST /attendance/check-in`, C3 `POST /attendance/check-out` |
-| Pekerja | Riwayat | Ringkasan 6 kategori dan daftar presensi per Minggu/Bulan/Tahun | D1 `GET /attendance/summary`, D2 `GET /attendance/history` |
+| Pekerja | Riwayat | Ringkasan 6 kategori dan daftar presensi per Minggu/Bulan/Tahun | D1 `GET /attendance/history` |
 | Pekerja | Pengajuan | Kirim cuti/izin (+ lampiran opsional) | F1 `POST /leave-requests` |
 | Pekerja | Pengajuan (nanti) | Daftar dan status pengajuan saya | F2, F3 (F4 menunggu Q11) |
 | Manager | Dashboard | Header, Presensi hari ini | Objek User, C1 |
-| Manager | Dashboard | Persetujuan tim (saat ini hanya informasi) | Belum ada — G1 setelah Q13 |
+| Manager | Dashboard | Persetujuan tim (membuka halaman Persetujuan) | Tidak ada |
 | Manager | Presensi | Sama dengan Pekerja | C1, C2, C3 |
 | Manager | Pengajuan | Kirim cuti/izin pribadi | F1 (F2, F3 nanti) |
-| Manager | Persetujuan (belum ada halaman) | Daftar, detail, setujui, tolak pengajuan tim | G1–G4 setelah Q13 |
-| Manager | Riwayat | Sama dengan Pekerja | D1, D2 |
+| Manager | Persetujuan | Daftar, setujui, tolak pengajuan | G1–G3 |
+| Manager | Riwayat | Sama dengan Pekerja | D1 |
 | Pengawas | Dashboard | Header, Presensi hari ini | Objek User, C1 |
 | Pengawas | Presensi | Sama dengan Pekerja | C1, C2, C3 |
-| Pengawas | Validasi | Hanya informasi "belum tersedia" | Belum ada — menunggu Q14 |
-| Pengawas | Riwayat | Sama dengan Pekerja | D1, D2 |
+| Pengawas | Validasi | Daftar, setujui, tolak pengajuan | G1–G3 |
+| Pengawas | Riwayat | Sama dengan Pekerja | D1 |
 | Semua | Profil | Foto, nama, role, email, nomor HP, NOPEK, jabatan; Keluar | Objek User (A1/A2), A3 `POST /logout` |
 | Semua | Notifikasi | Daftar, belum dibaca, tandai dibaca, hapus | I1–I4 (I5 opsional) |
 
@@ -858,9 +1121,9 @@ Kejadian apa yang memicu notifikasi (misalnya pengajuan disetujui/ditolak, pengi
 - Presensi hari ini — C1
 - Absen masuk dan absen pulang dengan GPS + foto — C2, C3
 - Ringkasan riwayat (6 kategori) — D1
-- Daftar riwayat presensi — D2 (baris daftarnya belum didesain; kebutuhan data minimum sudah jelas)
+- Daftar riwayat presensi — D1
 - Ringkasan Kehadiran dashboard Pekerja (rasio, sisa cuti, absensi terakhir) — E1
-- Aktivitas Terbaru — memakai D2
+- Aktivitas Terbaru — memakai D1
 - Kirim pengajuan cuti/izin dengan lampiran — F1
 - Notifikasi: daftar, tandai dibaca, tandai semua, hapus — I1–I4
 
@@ -884,7 +1147,7 @@ Kami tidak mengetahui struktur database pastinya. Mohon pastikan data berikut **
 - Pengajuan: jenis, rentang tanggal, alasan, lampiran (file + nama asli), status, penyetuju, catatan, waktu diproses.
 - **Relasi atasan–bawahan** (siapa tim seorang manager/pengawas). Catatan audit sebelumnya pada dump database (`Patra.sql`) menyebut kolom role berupa teks bebas tanpa relasi tim. Mohon dikonfirmasi.
 - Notifikasi: penerima, judul, pesan, kategori, status dibaca, waktu.
-- Tempat untuk penanda Fake GPS jika fitur itu ditambahkan (Q4).
+- Tempat untuk penanda Fake GPS `is_mocked` (Q4).
 
 ### 6.4 Memerlukan aturan bisnis dari tim
 
@@ -898,8 +1161,8 @@ Kami tidak mengetahui struktur database pastinya. Mohon pastikan data berikut **
 
 ### 6.5 Belum dapat ditentukan
 
-- Validasi oleh Pengawas — kewenangan belum ada (Q14)
-- Lembur — tidak ada fitur lembur di aplikasi; dashboard menampilkan "Kosong Sementara" (Q9)
+- Batas kewenangan Pengawas (Q14)
+- Lembur — tidak ada fitur lembur di aplikasi; dashboard menampilkan "—" (Q9)
 - Pemicu notifikasi (Q15)
 - Badge jumlah notifikasi di ikon lonceng (I5, opsional)
 
@@ -912,7 +1175,7 @@ Kami tidak mengetahui struktur database pastinya. Mohon pastikan data berikut **
 | Q1 | Zona waktu resmi presensi apa (WIB?) Apakah semua waktu dari API sudah menyertakan offset? Apakah waktu server dipakai sebagai waktu resmi presensi? |
 | Q2 | Apakah presensi dibatasi lokasi/radius tertentu? Jika ya, lokasi mana, berapa meter, dan apakah ada batas akurasi GPS? Apa pesan yang dikembalikan jika di luar area? |
 | Q3 | Bagaimana menentukan tepat waktu / terlambat (jam masuk, toleransi)? Apakah ada shift, termasuk yang melewati tengah malam? Apakah pulang sebelum jam kerja selesai diperbolehkan? Daftar nilai `status` presensi yang resmi apa saja? |
-| Q4 | Bagaimana kebijakan Fake GPS: ditolak langsung atau ditandai untuk diperiksa? Data apa yang ingin disimpan? (Fitur deteksi di aplikasi masih akan dibuat terpisah.) |
+| Q4 | Aplikasi sudah menolak langsung jika lokasi palsu terdeteksi. Apakah backend juga menolak (disarankan), dan data percobaan apa yang ingin dicatat? |
 | Q5 | Batas ukuran foto presensi berapa? Foto disimpan berapa lama, dan siapa yang boleh melihatnya? |
 | Q6 | Definisi angka ringkasan: apakah Hadir = Tepat Waktu + Terlambat? Apakah akhir pekan/hari libur dihitung? Apakah hari yang belum berjalan dihitung "Tanpa Keterangan"? |
 | Q7 | Rasio kehadiran dihitung untuk periode apa (bulan berjalan? tahun berjalan?) dan dengan rumus apa? |
@@ -924,18 +1187,19 @@ Kami tidak mengetahui struktur database pastinya. Mohon pastikan data berikut **
 | Q13 | Alur persetujuan Manager: siapa anggota timnya, pengajuan apa saja yang disetujui, ada tahapan bertingkat atau tidak, catatan wajib saat menolak atau tidak? |
 | Q14 | Apa kewenangan Pengawas: memvalidasi apa, untuk anggota tim siapa, dan apakah Pengawas juga boleh mengajukan cuti/izin? |
 | Q15 | Kejadian apa yang membuat notifikasi (pengajuan diproses, pengingat absen, pengumuman)? Apakah notifikasi boleh dihapus pengguna? Apakah dibutuhkan push notification (FCM), atau cukup daftar di aplikasi? |
-| Q16 | `POST /login` di server development mengembalikan HTTP 500, termasuk untuk body kosong. Mohon diperbaiki agar mengembalikan 401/422 dengan `message`. |
+| Q16 | `POST /login` di server development mengembalikan HTTP 500, termasuk untuk body kosong. Mohon diperbaiki agar mengembalikan 401/422 dengan `message`. Kemungkinan penyebabnya sudah ditemukan, lihat A4 bagian "Yang perlu diperbaiki di backend" nomor 1. |
 
 ---
 
 ## 8. Urutan pengerjaan yang disarankan
 
 1. **Perbaiki error 500 pada `POST /login`** (Q16) dan pastikan Objek User sesuai tabel di A1, terutama `nopek` sebagai string.
-2. **Presensi:** C1 → C2 → C3. Ini fitur inti dan UI-nya sudah lengkap.
-3. **Riwayat:** D1 dan D2 (sekaligus mengisi Aktivitas Terbaru).
-4. **Pengajuan:** F1, lalu F2 dan F3.
-5. **Dashboard Pekerja:** E1.
-6. **Notifikasi:** I1–I4, setelah pemicu notifikasi diputuskan.
-7. **Persetujuan Manager (G)** dan **Validasi Pengawas (H)** setelah aturan bisnis Q13 dan Q14 diputuskan.
+2. **Lupa password (OTP):** A4, setelah error 500 di atas selesai. Bisa dikerjakan paralel dengan Presensi.
+3. **Presensi:** C1 → C2 → C3. Ini fitur inti dan UI-nya sudah lengkap.
+4. **Riwayat:** D1 (sekaligus mengisi Aktivitas Terbaru).
+5. **Pengajuan:** F1, lalu F2 dan F3.
+6. **Dashboard Pekerja:** E1.
+7. **Notifikasi:** I1–I4, setelah pemicu notifikasi diputuskan.
+8. **Persetujuan (G, H):** perbaikan nomor 1, 3, 4, dan 5 bisa dikerjakan sekarang; batas tim setelah Q13 dan Q14 diputuskan.
 
 Jika ada field yang ingin diubah namanya atau formatnya, cukup kabari. Yang penting kedua pihak memakai kontrak yang sama, dan dokumen ini diperbarui.

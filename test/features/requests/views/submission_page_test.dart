@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:e_presensimobile/app/theme/app_theme.dart';
+import 'package:e_presensimobile/features/requests/data/leave_request_service.dart';
+import 'package:e_presensimobile/features/requests/models/leave_request.dart';
 import 'package:e_presensimobile/features/requests/views/submission_page.dart';
+import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -25,17 +30,66 @@ PlatformFile _pdf([int size = 1258291]) =>
 PlatformFile _png() =>
     PlatformFile(name: 'surat-dokter.png', size: 2048, bytes: _pngBytes);
 
+const _serverError = ApiException(
+  'Server sedang bermasalah. Coba lagi nanti.',
+  kind: ApiErrorKind.noAnswer,
+);
+const _sendErrorText =
+    'Server sedang bermasalah. Coba lagi nanti. Isian Anda tetap ada di '
+    'formulir.';
+
+/// In-memory server for one employee.
+class _FakeService implements LeaveRequestService {
+  final pending = <LeaveRequest>[];
+  final sent = <LeaveRequest>[];
+  ApiException? loadFailure;
+  ApiException? sendFailure;
+  bool savesBeforeFailing = false;
+  Completer<void>? gate;
+
+  _FakeService({this.sendFailure, this.loadFailure});
+
+  @override
+  Future<List<LeaveRequest>> getPending() async {
+    if (loadFailure case final failure?) throw failure;
+    return [...pending];
+  }
+
+  @override
+  Future<void> submit(LeaveRequest request) async {
+    sent.add(request);
+    await gate?.future;
+    if (sendFailure == null || savesBeforeFailing) pending.add(request);
+    if (sendFailure case final failure?) throw failure;
+  }
+}
+
+/// Presses "Kirim pengajuan" and confirms the summary.
+Future<void> _send(WidgetTester tester) async {
+  await _tap(tester, find.text('Kirim pengajuan'));
+  expect(find.text('Kirim pengajuan?'), findsOneWidget);
+  await tester.tap(find.text('Kirim'));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _pump(
   WidgetTester tester, {
   TargetPlatform platform = TargetPlatform.android,
   SubmissionAttachmentPicker? pickAttachment,
   DateTime Function() now = _today,
+  LeaveRequestService? service,
+  bool attachmentsEnabled = true,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.lightTheme.copyWith(platform: platform),
       home: Scaffold(
-        body: SubmissionPage(pickAttachment: pickAttachment, now: now),
+        body: SubmissionPage(
+          pickAttachment: pickAttachment,
+          now: now,
+          service: service ?? _FakeService(sendFailure: _serverError),
+          attachmentsEnabled: attachmentsEnabled,
+        ),
       ),
     ),
   );
@@ -123,7 +177,7 @@ void main() {
     expect(find.textContaining('Durasi'), findsNothing);
     expect(find.textContaining('Pengawas Fungsi'), findsNothing);
     expect(find.byType(DropdownButtonFormField<String>), findsNothing);
-    expect(find.text(SubmissionPage.notConnectedMessage), findsNothing);
+    expect(find.text(_sendErrorText), findsNothing);
     expect(
       tester
           .widget<TextButton>(
@@ -151,7 +205,7 @@ void main() {
     ]) {
       expect(find.text(message), findsOneWidget, reason: message);
     }
-    expect(find.text(SubmissionPage.notConnectedMessage), findsNothing);
+    expect(find.text(_sendErrorText), findsNothing);
     expect(
       FocusManager.instance.primaryFocus?.debugLabel,
       'type',
@@ -165,7 +219,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester);
-    await _tap(tester, find.text('Izin'));
+    await _tap(tester, find.text('Cuti'));
     await _tap(tester, find.text('Kirim pengajuan'));
     expect(find.text('Pilih jenis pengajuan.'), findsNothing);
     expect(FocusManager.instance.primaryFocus?.debugLabel, 'start');
@@ -351,7 +405,7 @@ void main() {
       expect(
         tester
             .widget<CupertinoSlidingSegmentedControl<String>>(
-              find.byType(CupertinoSlidingSegmentedControl<String>),
+              find.byType(CupertinoSlidingSegmentedControl<String>).first,
             )
             .groupValue,
         'Izin',
@@ -375,11 +429,13 @@ void main() {
       );
     });
 
-    testWidgets('valid form shows the not-connected notice', (tester) async {
+    testWidgets('valid form: a failed request shows an inline error', (
+      tester,
+    ) async {
       await _pump(tester, platform: TargetPlatform.iOS);
       await _fillValidForm(tester, platform: TargetPlatform.iOS);
-      await _tap(tester, find.text('Kirim pengajuan'));
-      expect(find.text(SubmissionPage.notConnectedMessage), findsOneWidget);
+      await _send(tester);
+      expect(find.text(_sendErrorText), findsOneWidget);
     });
   });
 
@@ -430,9 +486,9 @@ void main() {
       await _pump(tester, pickAttachment: () async => _pdf());
       await _fillValidForm(tester);
       await _tap(tester, find.text('Pilih file'));
-      await _tap(tester, find.text('Kirim pengajuan'));
+      await _send(tester);
 
-      expect(find.text(SubmissionPage.notConnectedMessage), findsOneWidget);
+      expect(find.text(_sendErrorText), findsOneWidget);
       expect(find.byType(SnackBar), findsNothing);
       for (final kept in [
         'Minggu, 6 Desember 2026',
@@ -464,11 +520,11 @@ void main() {
     ) async {
       await _pump(tester);
       await _fillValidForm(tester);
-      await _tap(tester, find.text('Kirim pengajuan'));
-      expect(find.text(SubmissionPage.notConnectedMessage), findsOneWidget);
+      await _send(tester);
+      expect(find.text(_sendErrorText), findsOneWidget);
 
       await _tap(tester, find.text('Izin'));
-      expect(find.text(SubmissionPage.notConnectedMessage), findsNothing);
+      expect(find.text(_sendErrorText), findsNothing);
     });
 
     testWidgets('whitespace-only reason is rejected', (tester) async {
@@ -488,8 +544,143 @@ void main() {
       await _tap(tester, find.text('Kirim pengajuan'));
 
       expect(find.text('Tuliskan alasan pengajuan.'), findsOneWidget);
-      expect(find.text(SubmissionPage.notConnectedMessage), findsNothing);
+      expect(find.text(_sendErrorText), findsNothing);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'reason');
+    });
+  });
+
+  group('sending', () {
+    testWidgets('success: form cleared, request listed as waiting', (
+      tester,
+    ) async {
+      final service = _FakeService();
+      await _pump(tester, service: service);
+      expect(find.text('Tidak ada pengajuan yang menunggu.'), findsOneWidget);
+      await _fillValidForm(tester);
+      await _send(tester);
+
+      expect(service.sent, [
+        LeaveRequest(
+          type: 'Cuti Tahunan',
+          from: DateTime(2026, 12, 6),
+          to: DateTime(2026, 12, 6),
+          reason: 'Keperluan keluarga',
+        ),
+      ]);
+      expect(
+        find.text('Pengajuan terkirim dan menunggu persetujuan.'),
+        findsOneWidget,
+      );
+      expect(find.text('Pilih tanggal'), findsNWidgets(2));
+      expect(find.text('Cuti Tahunan'), findsOneWidget);
+      expect(find.text('6 Desember 2026'), findsOneWidget);
+    });
+
+    testWidgets('Izin asks for the kind of permit', (tester) async {
+      final service = _FakeService();
+      await _pump(tester, service: service);
+      await _fillValidForm(tester);
+      expect(find.text('Jenis izin *', findRichText: true), findsNothing);
+      await _tap(tester, find.text('Izin'));
+      await _tap(tester, find.text('Kirim pengajuan'));
+      expect(find.text('Pilih jenis izin.'), findsOneWidget);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'permit');
+
+      await _tap(tester, find.text('Sakit'));
+      expect(find.text('Pilih jenis izin.'), findsNothing);
+      await _send(tester);
+      expect(service.sent.single.type, 'Izin Sakit');
+    });
+
+    testWidgets('cancelling the summary sends nothing', (tester) async {
+      final service = _FakeService();
+      await _pump(tester, service: service);
+      await _fillValidForm(tester);
+      await _tap(tester, find.text('Kirim pengajuan'));
+      expect(
+        find.textContaining('Cuti Tahunan, 6 Desember 2026 (1 hari).'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(service.sent, isEmpty);
+      expect(find.text('Keperluan keluarga'), findsOneWidget);
+    });
+
+    testWidgets('answer lost after saving counts as sent', (tester) async {
+      final service = _FakeService(sendFailure: _serverError)
+        ..savesBeforeFailing = true;
+      await _pump(tester, service: service);
+      await _fillValidForm(tester);
+      await _send(tester);
+      expect(find.text(_sendErrorText), findsNothing);
+      expect(
+        find.text('Pengajuan terkirim dan menunggu persetujuan.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('busy while sending', (tester) async {
+      final service = _FakeService()..gate = Completer<void>();
+      await _pump(tester, service: service);
+      await _fillValidForm(tester);
+      await _tap(tester, find.text('Kirim pengajuan'));
+      await tester.tap(find.text('Kirim'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Mengirim pengajuan…'), findsOneWidget);
+      expect(
+        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      service.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(service.sent, hasLength(1));
+    });
+
+    testWidgets('account without permission is told before filling in', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        service: _FakeService(
+          loadFailure: const ApiException(
+            'Akses ditolak (test).',
+            kind: ApiErrorKind.refused,
+          ),
+        ),
+      );
+      expect(find.text('Akses ditolak (test).'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Akses ditolak (test).')).dy,
+        lessThan(tester.getTopLeft(find.text('Cuti')).dy),
+      );
+      expect(find.text('Menunggu persetujuan'), findsNothing);
+    });
+
+    testWidgets('waiting list can be reloaded after an error', (tester) async {
+      final service = _FakeService(loadFailure: _serverError);
+      await _pump(tester, service: service);
+      expect(find.text(_serverError.message), findsOneWidget);
+      service.loadFailure = null;
+      await _tap(tester, find.text('Coba lagi'));
+      expect(find.text('Tidak ada pengajuan yang menunggu.'), findsOneWidget);
+    });
+
+    testWidgets('expired session offers to sign in again', (tester) async {
+      await _pump(
+        tester,
+        service: _FakeService(loadFailure: const ApiException.signedOut()),
+      );
+      expect(find.text('Login ulang'), findsOneWidget);
+      expect(find.text('Kirim pengajuan'), findsNothing);
+    });
+
+    testWidgets('attachments stay hidden by default', (tester) async {
+      await _pump(tester, attachmentsEnabled: false);
+      expect(const SubmissionPage().attachmentsEnabled, isFalse);
+      expect(find.text('Pilih file'), findsNothing);
+      expect(find.text('Kirim pengajuan'), findsOneWidget);
     });
   });
 
@@ -701,9 +892,9 @@ void main() {
       'Tanggal selesai',
       platform: TargetPlatform.android,
     );
-    await _tap(tester, find.text('Kirim pengajuan'));
+    await _send(tester);
     expect(
-      tester.getSemantics(find.text(SubmissionPage.notConnectedMessage)),
+      tester.getSemantics(find.text(_sendErrorText)),
       isSemantics(isLiveRegion: true),
     );
 
@@ -715,7 +906,7 @@ void main() {
       _reasonField,
       find.text('Pilih file'),
       find.text('Kirim pengajuan'),
-      find.text(SubmissionPage.notConnectedMessage),
+      find.text(_sendErrorText),
     ].map((f) => tester.getTopLeft(f).dy).toList();
     expect(ys, orderedEquals([...ys]..sort()));
     semantics.dispose();
@@ -795,7 +986,7 @@ void main() {
             await _fillValidForm(tester, platform: platform);
             expect(tester.takeException(), isNull, reason: 'pickers');
             await _tap(tester, find.text('Pilih file'));
-            await _tap(tester, find.text('Kirim pengajuan'));
+            await _send(tester);
             expect(tester.takeException(), isNull);
             _expectNoClippedText(tester, 'filled');
             _expectTouchTargets(tester);
@@ -807,9 +998,7 @@ void main() {
             );
             await tester.pumpAndSettle();
             expect(
-              tester
-                  .getBottomLeft(find.text(SubmissionPage.notConnectedMessage))
-                  .dy,
+              tester.getBottomLeft(find.text(_sendErrorText)).dy,
               lessThanOrEqualTo(device.size.height),
             );
           });

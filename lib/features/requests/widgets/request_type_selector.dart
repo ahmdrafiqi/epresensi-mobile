@@ -4,7 +4,7 @@ import 'package:e_presensimobile/shared/widgets/adaptive_dialog.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Cuti / Izin choice with no default selection.
+/// Choice between a few request types, with no default selection.
 ///
 /// Native segmented control per platform (Material `SegmentedButton`,
 /// `CupertinoSlidingSegmentedControl` on iOS). When the user's text size
@@ -14,6 +14,9 @@ class RequestTypeSelector extends StatelessWidget {
   /// Below this text-adjusted width, the segments no longer fit.
   static const double _minSegmentedWidth = 210;
 
+  /// Name read by screen readers.
+  final String label;
+  final bool isRequired;
   final List<String> types;
   final String? selected;
   final ValueChanged<String> onChanged;
@@ -24,6 +27,8 @@ class RequestTypeSelector extends StatelessWidget {
 
   const RequestTypeSelector({
     super.key,
+    this.label = 'Jenis pengajuan',
+    this.isRequired = true,
     required this.types,
     required this.selected,
     required this.onChanged,
@@ -78,7 +83,7 @@ class RequestTypeSelector extends StatelessWidget {
       skipTraversal: true,
       child: Semantics(
         container: true,
-        label: 'Jenis pengajuan, wajib diisi',
+        label: isRequired ? '$label, wajib diisi' : label,
         explicitChildNodes: true,
         child: control,
       ),
@@ -105,6 +110,7 @@ class _CupertinoSegments extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: CupertinoSlidingSegmentedControl<String>(
+        backgroundColor: colorScheme.secondaryContainer,
         groupValue: selected,
         onValueChanged: (value) {
           if (value != null) onChanged(value);
@@ -167,7 +173,8 @@ class _VerticalOptions extends StatelessWidget {
               inMutuallyExclusiveGroup: true,
               child: ListTile(
                 selected: types[index] == selected,
-                selectedColor: colorScheme.primary,
+                selectedColor: colorScheme.secondary,
+                selectedTileColor: colorScheme.secondaryContainer,
                 title: Text(types[index]),
                 trailing: types[index] == selected
                     ? const Icon(Icons.check_rounded)

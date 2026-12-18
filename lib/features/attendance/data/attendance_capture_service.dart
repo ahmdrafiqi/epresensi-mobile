@@ -57,6 +57,14 @@ class DeviceAttendanceCaptureService implements AttendanceCaptureService {
           timeLimit: Duration(seconds: 20),
         ),
       );
+      // Set by the OS: Android mock provider, iOS 15+ simulated location.
+      if (position.isMocked) {
+        throw const AttendanceCaptureException(
+          'Presensi diblokir karena lokasi palsu terdeteksi. Matikan aplikasi '
+          'pemalsu lokasi, tunggu sebentar, lalu coba lagi.',
+          kind: AttendanceCaptureErrorKind.mockedLocation,
+        );
+      }
       return AttendanceLocation(
         latitude: position.latitude,
         longitude: position.longitude,
@@ -137,6 +145,9 @@ enum AttendanceCaptureErrorKind {
 
   /// No GPS fix within the time limit → retry.
   locationTimeout,
+
+  /// The OS reports a fake (mocked) location → attendance is blocked.
+  mockedLocation,
 
   /// Camera access refused → open app settings.
   cameraPermissionDenied,

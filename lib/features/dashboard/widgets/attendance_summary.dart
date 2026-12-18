@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/app/theme/app_accent.dart';
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_section_state.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/dashboard_section_header.dart';
@@ -19,17 +20,24 @@ class AttendanceSummary extends StatelessWidget {
     this.onRetry,
   });
 
-  /// [value] is a fixed text shown instead of "—" (e.g. Lembur, which is
-  /// not implemented yet and is explicitly labelled as empty for now).
-  static const List<({IconData icon, String label, String? value})> _metrics = [
-    (icon: Icons.percent_rounded, label: 'Rasio kehadiran', value: null),
+  static const List<({IconData icon, String label, AppAccent accent})>
+  _metrics = [
+    (
+      icon: Icons.percent_rounded,
+      label: 'Rasio kehadiran',
+      accent: AppAccent.blue,
+    ),
     (
       icon: Icons.event_available_outlined,
       label: 'Sisa cuti tahunan',
-      value: null,
+      accent: AppAccent.green,
     ),
-    (icon: Icons.more_time_rounded, label: 'Lembur', value: 'Kosong Sementara'),
-    (icon: Icons.history_rounded, label: 'Absensi terakhir', value: null),
+    (icon: Icons.more_time_rounded, label: 'Lembur', accent: AppAccent.amber),
+    (
+      icon: Icons.history_rounded,
+      label: 'Absensi terakhir',
+      accent: AppAccent.purple,
+    ),
   ];
 
   @override
@@ -53,7 +61,7 @@ class AttendanceSummary extends StatelessWidget {
               _MetricTile(
                 icon: metric.icon,
                 label: metric.label,
-                value: metric.value,
+                accent: metric.accent,
                 isLoading: isLoading,
               ),
           ],
@@ -105,78 +113,62 @@ class AttendanceSummary extends StatelessWidget {
 class _MetricTile extends StatelessWidget {
   final IconData icon;
   final String label;
-  final String? value;
+  final AppAccent accent;
   final bool isLoading;
 
   const _MetricTile({
     required this.icon,
     required this.label,
+    required this.accent,
     required this.isLoading,
-    this.value,
   });
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    final fixedValue = value;
-    final showPlaceholder = isLoading && fixedValue == null;
 
     return Semantics(
       container: true,
-      label: fixedValue != null
-          ? '$label, ${fixedValue.toLowerCase()}'
-          : isLoading
-          ? '$label, memuat'
-          : '$label, belum tersedia',
+      label: isLoading ? '$label, memuat' : '$label, belum tersedia',
       child: ExcludeSemantics(
         child: Card(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   width: AppSizes.iconContainer,
                   height: AppSizes.iconContainer,
                   decoration: BoxDecoration(
-                    color: colorScheme.secondaryContainer,
+                    color: accent.soft,
                     borderRadius: AppRadius.control,
                   ),
-                  child: Icon(
-                    icon,
-                    size: AppSizes.iconMd,
-                    color: colorScheme.secondary,
-                  ),
+                  child: Icon(icon, size: AppSizes.iconMd, color: accent.solid),
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      if (showPlaceholder)
-                        Container(
-                          width: AppSpacing.huge,
-                          height: AppSpacing.lg,
-                          decoration: BoxDecoration(
-                            color: colorScheme.surfaceContainer,
-                            borderRadius: AppRadius.chip,
-                          ),
-                        )
-                      else
-                        Text(
-                          fixedValue ?? '—',
-                          style: textTheme.titleMedium?.copyWith(
-                            color: colorScheme.secondary,
-                          ),
-                        ),
-                    ],
+                const SizedBox(height: AppSpacing.md),
+                if (isLoading)
+                  Container(
+                    width: AppSpacing.huge,
+                    height: AppSpacing.lg,
+                    decoration: BoxDecoration(
+                      color: colorScheme.surfaceContainer,
+                      borderRadius: AppRadius.chip,
+                    ),
+                  )
+                else
+                  Text(
+                    '—',
+                    style: textTheme.titleLarge?.copyWith(
+                      color: colorScheme.secondary,
+                    ),
+                  ),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  label,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],

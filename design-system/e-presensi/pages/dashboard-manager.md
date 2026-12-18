@@ -2,7 +2,8 @@
 
 > **Status: IMPLEMENTED** (D1–D5 approved). §7 is documented only and waits for backend support.
 > Read with `../MASTER.md`. Rules here override MASTER for this screen only.
-> Code: `lib/features/dashboard/widgets/manager/` (`manager_home_view.dart`, `team_approval_notice.dart`), wired in `lib/features/dashboard/views/dashboard_manager.dart`.
+> Code: `lib/features/dashboard/widgets/manager/` (`manager_home_view.dart`, `lib/features/approval/widgets/approval_shortcut.dart`), wired in `lib/features/dashboard/views/dashboard_manager.dart`.
+> **Update 2026-12-19:** the notice card below was replaced by `ApprovalShortcut` ("Buka persetujuan"), which pushes `ApprovalPage`. See `persetujuan.md`; it overrides the notice rules here.
 > Scope: the manager **Beranda** tab only. Dashboard Pekerja, Dashboard Pengawas and the other tabs stay as they are.
 
 ## 1. Facts from the code (before the redesign)

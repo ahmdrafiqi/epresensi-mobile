@@ -1,30 +1,94 @@
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
+import 'package:e_presensimobile/features/auth/presentation/sign_in_again.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_section_state.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/dashboard_section_header.dart';
-import 'package:e_presensimobile/shared/widgets/activity.dart';
-import 'package:e_presensimobile/shared/widgets/activity_card.dart';
+import 'package:e_presensimobile/features/history/data/history_service.dart';
+import 'package:e_presensimobile/features/history/models/attendance_history.dart';
+import 'package:e_presensimobile/features/history/models/history_period.dart';
+import 'package:e_presensimobile/features/history/widgets/history_day_card.dart';
+import 'package:e_presensimobile/shared/data/api_client.dart';
+import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 
-/// Employee "Aktivitas Terbaru" section with loading / empty / error states.
-class RecentActivitySection extends StatelessWidget {
-  final List<Activity> activities;
+/// Employee "Aktivitas Terbaru": the latest attendance days, from the same
+/// source as Riwayat.
+class RecentActivitySection extends StatefulWidget {
+  static const _days = 30;
+  static const maxItems = 5;
+
   final VoidCallback onSeeAllTap;
-  final DashboardSectionStatus? status;
-  final VoidCallback? onRetry;
+  final HistoryService? service;
+  final DateTime Function() now;
 
   const RecentActivitySection({
     super.key,
-    required this.activities,
     required this.onSeeAllTap,
-    this.status,
-    this.onRetry,
+    this.service,
+    this.now = DateTime.now,
   });
 
   @override
+  State<RecentActivitySection> createState() => _RecentActivitySectionState();
+}
+
+class _RecentActivitySectionState extends State<RecentActivitySection> {
+  late final HistoryService _service = widget.service ?? ApiHistoryService();
+
+  /// Both null while loading.
+  List<HistoryDay>? _items;
+  ApiException? _error;
+
+  /// Latest request; older answers are ignored.
+  int _request = 0;
+
+  bool _isInitialized = false;
+  int? _activationToken;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final token = StaggeredTabActivationScope.maybeOf(context);
+    // Also when Beranda is opened again: there may be new attendance.
+    if (!_isInitialized || token != _activationToken) _load();
+    _isInitialized = true;
+    _activationToken = token;
+  }
+
+  /// Loaded items stay visible while they are loaded again.
+  Future<void> _load() async {
+    final request = ++_request;
+    final now = widget.now();
+    setState(() => _error = null);
+    List<HistoryDay>? items;
+    ApiException? error;
+    try {
+      final history = await _service.getHistory(
+        HistoryDateRange(
+          DateTime(
+            now.year,
+            now.month,
+            now.day - RecentActivitySection._days + 1,
+          ),
+          DateTime(now.year, now.month, now.day),
+        ),
+      );
+      items = history.days.take(RecentActivitySection.maxItems).toList();
+    } on ApiException catch (failure) {
+      error = failure;
+    }
+    if (!mounted || request != _request) return;
+    setState(() {
+      _items = items;
+      _error = error;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final contentStatus =
-        status ?? (activities.isEmpty ? DashboardSectionStatus.empty : null);
-    final hasItems = contentStatus == null;
+    final items = _items;
+    final error = _error;
+    final hasItems = error == null && items != null && items.isNotEmpty;
+    final signedOut = error?.kind == ApiErrorKind.signedOut;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -32,15 +96,35 @@ class RecentActivitySection extends StatelessWidget {
         DashboardSectionHeader(
           title: 'Aktivitas Terbaru',
           actionLabel: hasItems ? 'Lihat Semua' : null,
-          onActionTap: hasItems ? onSeeAllTap : null,
+          onActionTap: hasItems ? widget.onSeeAllTap : null,
         ),
-        if (contentStatus != null)
-          _SectionMessage(status: contentStatus, onRetry: onRetry)
-        else
-          for (var index = 0; index < activities.length; index++) ...[
+        if (hasItems)
+          for (final (index, day) in items.indexed) ...[
             if (index > 0) const SizedBox(height: AppSpacing.itemGap),
-            ActivityCard(activity: activities[index]),
-          ],
+            HistoryDayCard(day: day),
+          ]
+        else if (error != null)
+          _SectionMessage(
+            status: DashboardSectionStatus.error,
+            title: 'Aktivitas gagal dimuat',
+            message: error.message,
+            retryLabel: signedOut ? 'Login ulang' : 'Coba lagi',
+            onRetry: signedOut ? () => signInAgain(context) : _load,
+          )
+        else if (items == null)
+          const _SectionMessage(
+            status: DashboardSectionStatus.loading,
+            title: 'Memuat aktivitas',
+            message: 'Mohon tunggu sebentar.',
+          )
+        else
+          const _SectionMessage(
+            status: DashboardSectionStatus.empty,
+            title: 'Belum ada aktivitas',
+            message:
+                'Tidak ada catatan presensi dalam '
+                '${RecentActivitySection._days} hari terakhir.',
+          ),
       ],
     );
   }
@@ -48,30 +132,24 @@ class RecentActivitySection extends StatelessWidget {
 
 class _SectionMessage extends StatelessWidget {
   final DashboardSectionStatus status;
+  final String title;
+  final String message;
+  final String retryLabel;
   final VoidCallback? onRetry;
 
-  const _SectionMessage({required this.status, this.onRetry});
+  const _SectionMessage({
+    required this.status,
+    required this.title,
+    required this.message,
+    this.retryLabel = 'Coba lagi',
+    this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final isError = status == DashboardSectionStatus.error;
-
-    final (title, message) = switch (status) {
-      DashboardSectionStatus.loading => (
-        'Memuat aktivitas',
-        'Mohon tunggu sebentar.',
-      ),
-      DashboardSectionStatus.empty => (
-        'Belum ada aktivitas',
-        'Riwayat presensi akan muncul di sini.',
-      ),
-      DashboardSectionStatus.error => (
-        'Aktivitas gagal dimuat',
-        'Periksa koneksi, lalu coba muat ulang data.',
-      ),
-    };
 
     return Card(
       child: Padding(
@@ -115,7 +193,7 @@ class _SectionMessage extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onRetry,
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('Coba lagi'),
+                  label: Text(retryLabel),
                 ),
               ],
             ],

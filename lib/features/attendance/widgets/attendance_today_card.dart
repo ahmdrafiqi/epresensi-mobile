@@ -1,19 +1,22 @@
 import 'dart:async';
 
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
-import 'package:e_presensimobile/app/theme/app_status_colors.dart';
+import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/attendance/models/attendance_capture.dart';
 import 'package:e_presensimobile/features/attendance/widgets/attendance_evidence_preview.dart';
-import 'package:e_presensimobile/features/attendance/widgets/attendance_layout.dart';
+import 'package:e_presensimobile/features/attendance/widgets/attendance_status_parts.dart';
+import 'package:e_presensimobile/features/attendance/widgets/attendance_steps_card.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_time_format.dart';
+import 'package:e_presensimobile/shared/widgets/button_loading_indicator.dart';
 import 'package:flutter/material.dart';
 
-enum AttendanceDayStatus { notCheckedIn, checkedIn, checkedOut }
-
 /// "Presensi hari ini": date, live device clock, today's status, check-in/out
-/// times, the screen's single primary action and the local-only notice.
+/// times, the screen's single primary action and a note on what is sent.
 class AttendanceTodayCard extends StatefulWidget {
   final AttendanceDayStatus status;
+
+  /// Why the server status could not be loaded.
+  final String? statusError;
   final DateTime? checkInTime;
   final DateTime? checkOutTime;
 
@@ -38,6 +41,7 @@ class AttendanceTodayCard extends StatefulWidget {
     super.key,
     required this.status,
     required this.primaryLabel,
+    this.statusError,
     this.checkInTime,
     this.checkOutTime,
     this.pendingEvidence,
@@ -83,6 +87,7 @@ class _AttendanceTodayCardState extends State<AttendanceTodayCard> {
     final colorScheme = theme.colorScheme;
     final clock = EmployeeTimeFormat.clock(_now);
     final evidence = widget.pendingEvidence;
+    final statusError = widget.statusError;
 
     // Not a semantics container, so loose text is not hoisted ahead of the
     // card's header in screen-reader order.
@@ -128,10 +133,17 @@ class _AttendanceTodayCardState extends State<AttendanceTodayCard> {
             const SizedBox(height: AppSpacing.md),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: _DayStatusPill(status: widget.status),
+              child: AttendanceStatusPill(status: widget.status),
             ),
+            if (statusError != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              AttendanceInlineMessage(
+                message: statusError,
+                tone: AttendanceMessageTone.error,
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
-            _CheckTimes(
+            AttendanceCheckTimes(
               checkIn: widget.checkInTime,
               checkOut: widget.checkOutTime,
             ),
@@ -156,185 +168,8 @@ class _AttendanceTodayCardState extends State<AttendanceTodayCard> {
               ),
             ],
             const SizedBox(height: AppSpacing.md),
-            const _LocalOnlyNotice(),
+            const _SentDataNotice(),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Today's status: container color + icon + text (never color alone).
-class _DayStatusPill extends StatelessWidget {
-  final AttendanceDayStatus status;
-
-  const _DayStatusPill({required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final colors = AppStatusColors.of(context);
-
-    final (label, icon, background, foreground) = switch (status) {
-      AttendanceDayStatus.notCheckedIn => (
-        'Belum absen masuk',
-        Icons.schedule_rounded,
-        colorScheme.surfaceContainer,
-        colorScheme.onSurfaceVariant,
-      ),
-      AttendanceDayStatus.checkedIn => (
-        'Absen masuk belum terkirim',
-        Icons.cloud_off_rounded,
-        colors.warningContainer,
-        colors.onWarningContainer,
-      ),
-      AttendanceDayStatus.checkedOut => (
-        'Presensi tersimpan di perangkat',
-        Icons.cloud_off_rounded,
-        colors.infoContainer,
-        colors.onInfoContainer,
-      ),
-    };
-
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      label: 'Status: $label',
-      child: ExcludeSemantics(
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: AppSpacing.xs,
-          ),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: AppRadius.chip,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: AppSizes.iconSm, color: foreground),
-              const SizedBox(width: AppSpacing.xs),
-              Flexible(
-                child: Text(
-                  label,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: foreground,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Masuk / Pulang times side by side; stacked when text is too large.
-class _CheckTimes extends StatelessWidget {
-  final DateTime? checkIn;
-  final DateTime? checkOut;
-
-  const _CheckTimes({required this.checkIn, required this.checkOut});
-
-  @override
-  Widget build(BuildContext context) {
-    final stacked = AttendanceLayout.textAdjustedCardWidth(context) < 180;
-    const divider = Divider(height: 1, thickness: 1);
-    const verticalDivider = VerticalDivider(width: 1, thickness: 1);
-    final masuk = _CheckTimeSlot(
-      label: 'Masuk',
-      icon: Icons.login_rounded,
-      time: checkIn,
-    );
-    final pulang = _CheckTimeSlot(
-      label: 'Pulang',
-      icon: Icons.logout_rounded,
-      time: checkOut,
-    );
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-        borderRadius: AppRadius.control,
-      ),
-      child: stacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [masuk, divider, pulang],
-            )
-          : IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: masuk),
-                  verticalDivider,
-                  Expanded(child: pulang),
-                ],
-              ),
-            ),
-    );
-  }
-}
-
-class _CheckTimeSlot extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final DateTime? time;
-
-  const _CheckTimeSlot({
-    required this.label,
-    required this.icon,
-    required this.time,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-    final value = time == null ? null : EmployeeTimeFormat.clock(time!);
-
-    return Semantics(
-      container: true,
-      label: value == null
-          ? 'Jam ${label.toLowerCase()} belum ada'
-          : 'Jam ${label.toLowerCase()} $value',
-      child: ExcludeSemantics(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    icon,
-                    size: AppSizes.iconSm,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Flexible(
-                    child: Text(
-                      label,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                value ?? '--:--',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  color: colorScheme.secondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -411,13 +246,14 @@ class _PrimaryButton extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: AppSizes.buttonHeightLarge),
       child: FilledButton(
         onPressed: onPressed,
+        style: isBusy ? AppTheme.loadingButtonStyle : null,
         child: isBusy
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SizedBox.square(
                     dimension: AppSizes.iconMd,
-                    child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                    child: ButtonLoadingIndicator(),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(child: text),
@@ -429,8 +265,8 @@ class _PrimaryButton extends StatelessWidget {
   }
 }
 
-class _LocalOnlyNotice extends StatelessWidget {
-  const _LocalOnlyNotice();
+class _SentDataNotice extends StatelessWidget {
+  const _SentDataNotice();
 
   @override
   Widget build(BuildContext context) {
@@ -451,8 +287,8 @@ class _LocalOnlyNotice extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
-              'Waktu dan lokasi berasal dari perangkat. Data presensi hanya '
-              'tersimpan di perangkat ini dan belum dikirim ke server.',
+              'Yang dikirim ke server hanya jam presensi dari perangkat. Foto '
+              'dan lokasi diperiksa di perangkat dan belum dikirim.',
               style: theme.textTheme.bodySmall?.copyWith(color: color),
             ),
           ),

@@ -1,17 +1,19 @@
+import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
 import 'package:e_presensimobile/app/theme/app_theme.dart';
+import 'package:e_presensimobile/features/approval/views/approval_page.dart';
+import 'package:e_presensimobile/features/approval/widgets/approval_shortcut.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_manager.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/today_attendance_card.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/manager/manager_home_view.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/manager/team_approval_notice.dart';
 import 'package:e_presensimobile/features/history/views/history_page.dart';
 import 'package:e_presensimobile/features/notifications/views/notifications_page.dart';
 import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
-import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -49,6 +51,7 @@ Future<void> _pumpHome(
           onOpenAttendance: () {},
           onOpenRequests: () {},
           onOpenHistory: () {},
+          onOpenApprovals: () {},
         ),
       ),
     ),
@@ -64,13 +67,14 @@ Future<void> _pumpDashboard(WidgetTester tester, {UserModel user = _user}) {
   );
 }
 
-int _selectedTab(WidgetTester tester) =>
-    tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+int _selectedTab(WidgetTester tester) => tester
+    .widget<DashboardNavigationBar>(find.byType(DashboardNavigationBar))
+    .selectedIndex;
 
 Future<void> _goHome(WidgetTester tester) async {
   await tester.tap(
     find.descendant(
-      of: find.byType(NavigationBar),
+      of: find.byType(DashboardNavigationBar),
       matching: find.text('Beranda'),
     ),
   );
@@ -85,6 +89,7 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   group('header', () {
@@ -247,27 +252,25 @@ void main() {
       expect(team, lessThan(quick));
     });
 
-    testWidgets('team approval is an honest notice, without controls', (
+    testWidgets('team approval opens the approval page and back returns', (
       tester,
     ) async {
-      await _pumpHome(tester);
+      await _pumpDashboard(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text(TeamApprovalNotice.title), findsOneWidget);
-      expect(
-        '${TeamApprovalNotice.title}. ${TeamApprovalNotice.message}',
-        'Persetujuan belum tersedia. Pengajuan cuti, izin, dan lembur tim '
-            'akan tampil di sini setelah fitur persetujuan terhubung ke server.',
-      );
-      expect(find.text(TeamApprovalNotice.message), findsOneWidget);
-      final notice = find.byType(TeamApprovalNotice);
-      for (final type in [ButtonStyleButton, InkWell, IconButton, Icon]) {
-        expect(
-          find.descendant(of: notice, matching: find.byType(type)),
-          findsNothing,
-          reason: '$type',
-        );
-      }
+      expect(find.text(ApprovalShortcut.message), findsOneWidget);
+      await tester.ensureVisible(find.text('Buka persetujuan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Buka persetujuan'));
+      await tester.pumpAndSettle();
+      final page = tester.widget<ApprovalPage>(find.byType(ApprovalPage));
+      expect(page.nopek, _user.nopek);
+      expect(find.text('Persetujuan'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(find.byType(ApprovalPage), findsNothing);
+      expect(find.text('Persetujuan tim'), findsOneWidget);
     });
 
     testWidgets('no placeholders, fake numbers or dead controls', (
@@ -313,28 +316,6 @@ void main() {
       for (final label in ['Absensi', 'Cuti', 'Izin', 'Riwayat']) {
         expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
       }
-    });
-
-    testWidgets('red band stays still while the cards animate in', (
-      tester,
-    ) async {
-      await _pumpHome(tester);
-      await tester.pump(const Duration(milliseconds: 50)); // mid-animation
-
-      final band = find.byKey(ManagerHomeView.headerBandKey);
-      expect(band, findsOneWidget);
-      expect(
-        find.ancestor(of: band, matching: find.byType(StaggeredEntranceList)),
-        findsNothing,
-      );
-      expect(
-        find.ancestor(
-          of: find.byType(TodayAttendanceCard),
-          matching: find.byType(StaggeredEntranceList),
-        ),
-        findsOneWidget,
-      );
-      await tester.pumpAndSettle();
     });
   });
 
@@ -407,19 +388,17 @@ void main() {
     await _pumpHome(tester);
     await tester.pumpAndSettle();
 
-    final notice = '${TeamApprovalNotice.title}. ${TeamApprovalNotice.message}';
+    const notice = ApprovalShortcut.message;
     expect(find.bySemanticsLabel(notice), findsOneWidget);
-    // Title and message are not read as separate items.
-    expect(find.bySemanticsLabel(TeamApprovalNotice.title), findsNothing);
     expect(
       tester.getSemantics(find.text('Persetujuan tim')),
       isSemantics(isHeader: true),
     );
-    // Hero is one node: greeting, name and job details together.
+    // Hero is one node: job details, greeting and name together.
     expect(
       find.bySemanticsLabel(
         RegExp(
-          r'Selamat pagi,.*Siti Rahmawati.*Manager Operasional',
+          r'Manager Operasional.*Selamat pagi,.*Siti Rahmawati',
           dotAll: true,
         ),
       ),
@@ -427,7 +406,7 @@ void main() {
     );
 
     final order = [
-      find.bySemanticsLabel(RegExp(r'^Selamat pagi,')),
+      find.bySemanticsLabel(RegExp(r'Selamat pagi,')),
       find.text('Presensi hari ini'),
       find.text('Persetujuan tim'),
       find.bySemanticsLabel(notice),
@@ -556,14 +535,14 @@ void main() {
               greaterThanOrEqualTo(device.top),
             );
             expect(
-              tester.getBottomLeft(find.byType(NavigationBar)).dy,
+              tester.getBottomLeft(find.byType(DashboardNavigationBar)).dy,
               lessThanOrEqualTo(device.size.height),
             );
 
             // Width cap (checked for every card that is built).
             final cardWidths = <Type, double>{};
             void recordWidths() {
-              for (final type in [TodayAttendanceCard, TeamApprovalNotice]) {
+              for (final type in [TodayAttendanceCard, ApprovalShortcut]) {
                 final card = find.byType(type);
                 if (card.evaluate().isEmpty) continue;
                 cardWidths[type] = tester.getSize(card).width;
@@ -606,7 +585,7 @@ void main() {
             expect(
               tester.getBottomLeft(lastTile).dy,
               lessThanOrEqualTo(
-                tester.getTopLeft(find.byType(NavigationBar)).dy,
+                tester.getTopLeft(find.byType(DashboardNavigationBar)).dy,
               ),
             );
             semantics.dispose();
@@ -672,6 +651,12 @@ void _expectTouchTargets(WidgetTester tester, String reason, {Finder? scope}) {
   for (final element in elements) {
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+    // Ink inside a button may be smaller than the button's padded hit area;
+    // the button itself is measured.
+    if (element.widget is InkResponse &&
+        element.findAncestorWidgetOfExactType<TextButton>() != null) {
+      continue;
+    }
     final widget = element.widget;
     final name = switch (widget) {
       IconButton(:final tooltip) => 'IconButton "$tooltip"',

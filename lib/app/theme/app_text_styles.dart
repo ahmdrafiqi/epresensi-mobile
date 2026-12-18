@@ -125,7 +125,7 @@ class AppTextStyles {
     );
 
     return base.apply(
-      displayColor: AppColors.primaryNavy,
+      displayColor: AppColors.ink,
       bodyColor: AppColors.textPrimary,
     );
   }

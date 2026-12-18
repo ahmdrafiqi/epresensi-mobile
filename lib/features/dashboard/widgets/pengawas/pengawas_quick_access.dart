@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/app/theme/app_accent.dart';
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/dashboard_section_header.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
@@ -33,11 +34,13 @@ class PengawasQuickAccess extends StatelessWidget {
             QuickActionTile(
               icon: Icons.fact_check_outlined,
               label: 'Absensi',
+              accent: AppAccent.blue,
               onTap: onNavigateToAttendance,
             ),
             QuickActionTile(
               icon: Icons.history_rounded,
               label: 'Riwayat',
+              accent: AppAccent.amber,
               onTap: onNavigateToHistory,
             ),
           ],

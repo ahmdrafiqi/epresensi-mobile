@@ -32,7 +32,7 @@ class SectionTitle extends StatelessWidget {
             TextButton(
               onPressed: onActionTap,
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.primaryRed,
+                foregroundColor: AppColors.ink,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 12,

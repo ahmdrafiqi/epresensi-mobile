@@ -1,4 +1,3 @@
-import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:e_presensimobile/features/approval/views/approval_page.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
 import 'package:e_presensimobile/features/history/views/history_page.dart';
@@ -43,46 +42,60 @@ void main() {
     expect(find.text('Notifikasi'), findsOneWidget);
     expect(
       tester.widget<SliverAppBar>(find.byType(SliverAppBar)).backgroundColor,
-      AppColors.primaryRed,
+      Colors.transparent,
     );
     expect(find.text('Belum ada notifikasi'), findsOneWidget);
     expect(find.text('Informasi singkat untuk pengguna.'), findsNothing);
   });
 
-  testWidgets('non-dashboard pages center title and show notification icon', (
+  testWidgets('not connected: says so instead of "no notifications"', (
     tester,
   ) async {
-    final pages = <Widget>[
-      ProfilePage(user: _user, onLogout: () {}),
-      const AttendancePage(),
-      const SubmissionPage(),
-      const HistoryPage(),
-      const ApprovalPage(),
-    ];
-
-    for (final page in pages) {
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: page)));
-
-      final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
-      expect(header.centerTitle, isTrue);
-      expect(header.leading, isNull);
-      expect(header.actions, hasLength(1));
-      expect(find.byType(NotificationHeaderButton), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    }
-
-    await tester.pumpWidget(const MaterialApp(home: NotificationsPage()));
-    final notificationsHeader = tester.widget<AppPageHeader>(
-      find.byType(AppPageHeader),
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: NotificationHeaderButton())),
     );
-    expect(notificationsHeader.centerTitle, isTrue);
-    expect(notificationsHeader.leading, isA<IconButton>());
-    expect(
-      tester.widget<IconButton>(find.byType(IconButton)).icon,
-      isA<Icon>(),
-    );
-    expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    await tester.tap(find.byTooltip('Notifikasi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Notifikasi belum tersedia'), findsOneWidget);
+    expect(find.text('Belum ada notifikasi'), findsNothing);
+    expect(find.text('Coba lagi'), findsNothing);
   });
+
+  testWidgets(
+    'non-dashboard pages left-align title and show notification icon',
+    (tester) async {
+      final pages = <Widget>[
+        ProfilePage(user: _user, onLogout: () {}),
+        const AttendancePage(),
+        const SubmissionPage(),
+        const HistoryPage(),
+        const ApprovalPage(),
+      ];
+
+      for (final page in pages) {
+        await tester.pumpWidget(MaterialApp(home: Scaffold(body: page)));
+
+        final header = tester.widget<AppPageHeader>(find.byType(AppPageHeader));
+        expect(header.centerTitle, isFalse);
+        expect(header.leading, isNull);
+        expect(header.actions, hasLength(1));
+        expect(find.byType(NotificationHeaderButton), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      await tester.pumpWidget(const MaterialApp(home: NotificationsPage()));
+      final notificationsHeader = tester.widget<AppPageHeader>(
+        find.byType(AppPageHeader),
+      );
+      expect(notificationsHeader.centerTitle, isFalse);
+      expect(notificationsHeader.leading, isA<IconButton>());
+      expect(
+        tester.widget<IconButton>(find.byType(IconButton)).icon,
+        isA<Icon>(),
+      );
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    },
+  );
 
   testWidgets('shows notification details and read status', (tester) async {
     await tester.pumpWidget(

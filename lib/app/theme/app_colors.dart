@@ -11,49 +11,66 @@ class AppColors {
   // Brand
   // ---------------------------------------------------------------------------
 
-  /// Pertamina red. Primary brand color, primary actions, active states.
-  static const Color primaryRed = Color(0xFFA81A1A);
+  /// Blue of the Pertamina logo. Primary actions and active states.
+  static const Color primary = Color(0xFF086DB5);
 
-  /// Pressed/hover variant of [primaryRed].
-  static const Color primaryRedDark = Color(0xFF8A1414);
+  /// Pressed/hover variant of [primary].
+  static const Color primaryDark = Color(0xFF064F84);
 
   /// Tinted surface for selected states and brand highlights.
-  static const Color primaryRedSoft = Color(0xFFFDECEC);
+  static const Color primarySoft = Color(0xFFE2F0FA);
 
-  /// Text/icons placed on [primaryRedSoft].
-  static const Color onPrimaryRedSoft = Color(0xFF6B1010);
+  /// Text/icons placed on [primarySoft].
+  static const Color onPrimarySoft = Color(0xFF0A3A5E);
 
-  /// Corporate navy. Headings, primary text accents, secondary actions.
-  static const Color primaryNavy = Color(0xFF1E293B);
+  /// Near-black ink. Headings, icons, secondary actions.
+  static const Color ink = Color(0xFF161B26);
 
-  /// Tinted surface for navy-toned containers.
-  static const Color primaryNavySoft = Color(0xFFE8EDF4);
+  /// Tinted surface for icon containers, selected segments and the pressed
+  /// state of secondary buttons.
+  static const Color inkSoft = Color(0xFFE6E9F0);
 
   // ---------------------------------------------------------------------------
   // Neutrals
   // ---------------------------------------------------------------------------
 
-  static const Color background = Color(0xFFF8FAFC);
+  /// Page background, under the top wash (see `AppBackdrop`).
+  static const Color background = Color(0xFFF5F6FA);
+
+  /// Cards, sheets, dialogs, inputs and the floating navigation bar.
   static const Color card = Color(0xFFFFFFFF);
 
-  /// Subtle filled surfaces (chips, muted rows, skeletons).
-  static const Color surfaceMuted = Color(0xFFF1F5F9);
+  /// Soft color wash at the top of every page.
+  static const Color washMint = Color(0xFFD3F5E4);
+  static const Color washSky = Color(0xFFC6DFFB);
 
-  /// Body text. 17.8:1 on white.
-  static const Color textPrimary = Color(0xFF0F172A);
+  /// [background] at zero opacity, to fade the wash out.
+  static const Color backgroundClear = Color(0x00F5F6FA);
 
-  /// Secondary/supporting text. 7.6:1 on white, 7.2:1 on [background].
-  static const Color textMuted = Color(0xFF475569);
+  /// Second color of the round "Presensi" button gradient (5:1 with white).
+  static const Color accentTeal = Color(0xFF0B7F86);
 
-  /// Legacy secondary text (4.8:1 on white). Prefer [textMuted] for
-  /// small text in new UI.
-  static const Color textSecondary = Color(0xFF64748B);
+  /// Filled areas inside a card (neutral pills, skeletons).
+  static const Color surfaceMuted = Color(0xFFEDEFF5);
 
-  /// Interactive boundaries (input borders, outlined buttons). 4.8:1 on white.
-  static const Color outline = Color(0xFF64748B);
+  /// Body text. 17:1 on white.
+  static const Color textPrimary = Color(0xFF161B26);
+
+  /// Secondary/supporting text. 6.5:1 on white, 6:1 on [background].
+  static const Color textMuted = Color(0xFF565E6E);
+
+  /// Input hints and disabled labels (4.8:1 on [disabledFill]). Use
+  /// [textMuted] for supporting text.
+  static const Color textSecondary = Color(0xFF5C6473);
+
+  /// Fill of disabled primary buttons.
+  static const Color disabledFill = Color(0xFFE4E7EE);
+
+  /// Interactive boundaries (input borders, outlined buttons). 3.3:1 on white.
+  static const Color outline = Color(0xFF858D9C);
 
   /// Dividers and card borders (decorative, non-interactive).
-  static const Color border = Color(0xFFE2E8F0);
+  static const Color border = Color(0xFFE6E9F0);
 
   static const Color shadow = Color(0x14000000);
   static const Color scrim = Color(0x66000000);
@@ -66,37 +83,29 @@ class AppColors {
   // Semantic status (text-safe, WCAG AA on white and on their containers)
   // ---------------------------------------------------------------------------
 
-  static const Color statusSuccess = Color(0xFF15803D);
-  static const Color statusSuccessContainer = Color(0xFFDCFCE7);
-  static const Color onStatusSuccessContainer = Color(0xFF166534);
+  static const Color statusSuccess = Color(0xFF1B7A48);
+  static const Color statusSuccessContainer = Color(0xFFE1F3E8);
+  static const Color onStatusSuccessContainer = Color(0xFF14532D);
 
-  static const Color statusWarning = Color(0xFFB45309);
-  static const Color statusWarningContainer = Color(0xFFFEF3C7);
-  static const Color onStatusWarningContainer = Color(0xFF92400E);
+  static const Color statusWarning = Color(0xFFA35200);
+  static const Color statusWarningContainer = Color(0xFFFDF0D6);
+  static const Color onStatusWarningContainer = Color(0xFF7A3D00);
 
-  static const Color statusInfo = Color(0xFF1D4ED8);
-  static const Color statusInfoContainer = Color(0xFFDBEAFE);
-  static const Color onStatusInfoContainer = Color(0xFF1E3A8A);
+  static const Color statusInfo = Color(0xFF1F5FA8);
+  static const Color statusInfoContainer = Color(0xFFE2EDF9);
+  static const Color onStatusInfoContainer = Color(0xFF1A3F70);
 
-  static const Color statusError = Color(0xFFDC2626);
-  static const Color statusErrorContainer = Color(0xFFFEE2E2);
+  static const Color statusError = Color(0xFFC62828);
+  static const Color statusErrorContainer = Color(0xFFFCE4E4);
   static const Color onStatusErrorContainer = Color(0xFF7F1D1D);
 
   // ---------------------------------------------------------------------------
-  // Legacy accents — used by current screens. Kept unchanged until each
-  // screen is redesigned; they are decorative (icon/fill) tints and do not
-  // meet 4.5:1 as text. Migrate text usages to the `status*` tokens above.
+  // Extra category accents (see `AppAccent`); icon fills only, not text
   // ---------------------------------------------------------------------------
 
-  static const Color success = Color(0xFF10B981);
-  static const Color warning = Color(0xFFF59E0B);
-  static const Color info = Color(0xFF3B82F6);
-
-  static const Color attendanceOrange = Color(0xFFF97316);
-  static const Color attendanceOrangeSoft = Color(0xFFFFEDD5);
-  static const Color leaveGreen = Color(0xFF16A34A);
-  static const Color leaveGreenSoft = Color(0xFFDCFCE7);
-  static const Color overtimeBlue = Color(0xFF2563EB);
-  static const Color overtimeBlueSoft = Color(0xFFDBEAFE);
-  static const Color historyRedSoft = Color(0xFFFEE2E2);
+  static const Color accentRed = Color(0xFFD9283B);
+  static const Color accentRedSoft = Color(0xFFFCE8EA);
+  static const Color accentAmber = Color(0xFFC46A00);
+  static const Color accentPurple = Color(0xFF6B3FA0);
+  static const Color accentPurpleSoft = Color(0xFFF0E8FA);
 }

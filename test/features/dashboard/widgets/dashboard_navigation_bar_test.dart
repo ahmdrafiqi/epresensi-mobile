@@ -68,7 +68,9 @@ void main() {
     );
 
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<DashboardNavigationBar>(find.byType(DashboardNavigationBar))
+          .selectedIndex,
       0,
     );
 

@@ -43,7 +43,7 @@ class ProfileAvatar extends StatelessWidget {
     return ExcludeSemantics(
       child: CircleAvatar(
         radius: size / 2,
-        backgroundColor: colorScheme.surfaceContainer,
+        backgroundColor: colorScheme.primaryContainer,
         foregroundImage: photo == null ? null : NetworkImage(photo.toString()),
         // On a load error the initials underneath stay visible.
         onForegroundImageError: photo == null ? null : (_, _) {},

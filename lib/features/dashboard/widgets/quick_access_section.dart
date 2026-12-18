@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/app/theme/app_accent.dart';
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/dashboard_section_header.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
@@ -24,21 +25,25 @@ class QuickAccessSection extends StatelessWidget {
       QuickActionTile(
         icon: Icons.fact_check_outlined,
         label: 'Absensi',
+        accent: AppAccent.blue,
         onTap: onNavigateToAttendance,
       ),
       QuickActionTile(
         icon: Icons.event_available_outlined,
         label: 'Cuti',
+        accent: AppAccent.green,
         onTap: onNavigateToRequests,
       ),
       QuickActionTile(
         icon: Icons.event_note_outlined,
         label: 'Izin',
+        accent: AppAccent.purple,
         onTap: onNavigateToRequests,
       ),
       QuickActionTile(
         icon: Icons.history_rounded,
         label: 'Riwayat',
+        accent: AppAccent.amber,
         onTap: onNavigateToHistory,
       ),
     ];
@@ -59,17 +64,19 @@ class QuickAccessSection extends StatelessWidget {
   }
 }
 
-/// Neutral quick action: navy icon on a soft container, label below.
+/// Quick action: [accent] icon on its soft container, label below.
 class QuickActionTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final AppAccent accent;
 
   const QuickActionTile({
     super.key,
     required this.icon,
     required this.label,
     required this.onTap,
+    this.accent = AppAccent.ink,
   });
 
   @override
@@ -86,10 +93,7 @@ class QuickActionTile extends StatelessWidget {
       excludeSemantics: true,
       child: Material(
         color: colorScheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.control,
-          side: BorderSide(color: colorScheme.outlineVariant),
-        ),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -109,13 +113,13 @@ class QuickActionTile extends StatelessWidget {
                     width: AppSizes.iconContainer,
                     height: AppSizes.iconContainer,
                     decoration: BoxDecoration(
-                      color: colorScheme.secondaryContainer,
+                      color: accent.soft,
                       borderRadius: AppRadius.control,
                     ),
                     child: Icon(
                       icon,
                       size: AppSizes.iconLg,
-                      color: colorScheme.secondary,
+                      color: accent.solid,
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),

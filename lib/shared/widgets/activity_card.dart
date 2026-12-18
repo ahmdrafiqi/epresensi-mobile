@@ -12,11 +12,11 @@ class ActivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color statusColor = activity.isLate
-        ? AppColors.warning
-        : AppColors.success;
+        ? AppColors.onStatusWarningContainer
+        : AppColors.onStatusSuccessContainer;
     final Color statusBg = activity.isLate
-        ? AppColors.warning.withValues(alpha: 0.12)
-        : AppColors.success.withValues(alpha: 0.12);
+        ? AppColors.statusWarningContainer
+        : AppColors.statusSuccessContainer;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -51,7 +51,7 @@ class ActivityCard extends StatelessWidget {
                       activity.date,
                       style: const TextStyle(
                         fontSize: 12,
-                        color: AppColors.textSecondary,
+                        color: AppColors.textMuted,
                       ),
                     ),
                   ],
@@ -77,7 +77,7 @@ class ActivityCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Text(
             'LOKASI',
-            style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
+            style: TextStyle(fontSize: 10, color: AppColors.textMuted),
           ),
           const SizedBox(height: 8),
           Text(
@@ -91,8 +91,8 @@ class ActivityCard extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: onDetailTap,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primaryRed,
-                  side: const BorderSide(color: AppColors.primaryRed),
+                  foregroundColor: AppColors.ink,
+                  side: const BorderSide(color: AppColors.outline),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 12,

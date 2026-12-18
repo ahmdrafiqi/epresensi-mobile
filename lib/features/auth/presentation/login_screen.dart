@@ -1,12 +1,25 @@
-import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'package:e_presensimobile/app/router/app_page_route.dart';
 import 'package:e_presensimobile/app/router/app_router.dart';
+import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/auth/data/auth_service.dart';
+import 'package:e_presensimobile/features/auth/data/password_otp_service.dart';
+import 'package:e_presensimobile/features/auth/presentation/auth_validators.dart';
+import 'package:e_presensimobile/features/auth/presentation/forgot_password_screen.dart';
+import 'package:e_presensimobile/shared/widgets/app_backdrop.dart';
 import 'package:flutter/material.dart';
 
 class LoginScreen extends StatefulWidget {
   final AuthService? authService;
+  final PasswordOtpService passwordOtpService;
+  final bool passwordOtpEnabled;
 
-  const LoginScreen({super.key, this.authService});
+  const LoginScreen({
+    super.key,
+    this.authService,
+    this.passwordOtpService = const PasswordOtpService(),
+    this.passwordOtpEnabled = ApiConstants.passwordOtpEnabled,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -75,9 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       await _authService.saveSession(session);
       try {
-        await _authService.saveRememberedEmail(
-          rememberEmail ? email : null,
-        );
+        await _authService.saveRememberedEmail(rememberEmail ? email : null);
       } on AuthException catch (error) {
         if (mounted) _showMessage(error.message);
       }
@@ -102,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AppColors.primaryNavy),
+      SnackBar(content: Text(message), backgroundColor: AppColors.ink),
     );
   }
 
@@ -112,149 +123,164 @@ class _LoginScreenState extends State<LoginScreen> {
     final screenHeight = MediaQuery.sizeOf(context).height;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Image.asset('assets/images/logo_pertamina.png', width: 245),
-                  SizedBox(height: screenHeight * 0.08),
-                  Text(
-                    'Selamat Datang',
-                    style: textTheme.headlineLarge?.copyWith(
-                      color: AppColors.primaryNavy,
-                    ),
-                  ),
-                  SizedBox(height: screenHeight * 0.01),
-                  Text(
-                    'Silahkan masuk untuk melanjutkan ke aplikasi e-Presensi',
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodyLarge?.copyWith(
-                      color: AppColors.primaryNavy,
-                    ),
-                  ),
-                  SizedBox(height: screenHeight * 0.08),
-                  TextFormField(
-                    controller: _emailController,
-                    readOnly: _isLoading,
-                    onChanged: (_) => _emailWasEdited = true,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.username],
-                    autocorrect: false,
-                    decoration: const InputDecoration(
-                      hintText: 'Email',
-                      prefixIcon: Icon(Icons.email),
-                    ),
-                    validator: (value) {
-                      final email = value?.trim() ?? '';
-                      if (email.isEmpty) {
-                        return 'Email wajib diisi';
-                      }
-                      if (!email.contains('@') ||
-                          email.endsWith('@') ||
-                          email.startsWith('@')) {
-                        return 'Masukkan alamat email yang valid';
-                      }
-                      return null;
-                    },
-                  ),
-                  SizedBox(height: screenHeight * 0.02),
-                  TextFormField(
-                    controller: _passwordController,
-                    readOnly: _isLoading,
-                    obscureText: _obscurePassword,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.password],
-                    onFieldSubmitted: (_) => _login(),
-                    decoration: InputDecoration(
-                      hintText: 'Password',
-                      prefixIcon: const Icon(Icons.lock),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off
-                              : Icons.visibility,
-                        ),
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
-                        ),
+      body: AppBackdrop(
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Image.asset('assets/images/logo_pertamina.png', width: 245),
+                    SizedBox(height: screenHeight * 0.08),
+                    Text(
+                      'Selamat Datang',
+                      style: textTheme.headlineLarge?.copyWith(
+                        color: AppColors.ink,
                       ),
                     ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'Password wajib diisi';
-                      }
-                      return null;
-                    },
-                  ),
-                  SizedBox(height: screenHeight * 0.01),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Checkbox(
-                            value: _rememberMe,
-                            onChanged: _isLoading
-                                ? null
-                                : (value) => setState(
-                                    () => _rememberMe = value ?? false,
-                                  ),
+                    SizedBox(height: screenHeight * 0.01),
+                    Text(
+                      'Silahkan masuk untuk melanjutkan ke aplikasi e-Presensi',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyLarge?.copyWith(
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    SizedBox(height: screenHeight * 0.08),
+                    TextFormField(
+                      controller: _emailController,
+                      readOnly: _isLoading,
+                      onChanged: (_) => _emailWasEdited = true,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      autofillHints: const [AutofillHints.username],
+                      autocorrect: false,
+                      decoration: const InputDecoration(
+                        hintText: 'Email',
+                        prefixIcon: Icon(Icons.email),
+                      ),
+                      validator: validateEmail,
+                    ),
+                    SizedBox(height: screenHeight * 0.02),
+                    TextFormField(
+                      controller: _passwordController,
+                      readOnly: _isLoading,
+                      obscureText: _obscurePassword,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
+                      onFieldSubmitted: (_) => _login(),
+                      decoration: InputDecoration(
+                        hintText: 'Password',
+                        prefixIcon: const Icon(Icons.lock),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_off
+                                : Icons.visibility,
                           ),
-                          Text(
-                            'Ingat Saya',
+                          onPressed: () => setState(
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
+                        ),
+                      ),
+                      validator: (value) {
+                        if (value == null || value.isEmpty) {
+                          return 'Password wajib diisi';
+                        }
+                        return null;
+                      },
+                    ),
+                    SizedBox(height: screenHeight * 0.01),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Checkbox(
+                              value: _rememberMe,
+                              onChanged: _isLoading
+                                  ? null
+                                  : (value) => setState(
+                                      () => _rememberMe = value ?? false,
+                                    ),
+                            ),
+                            Text(
+                              'Ingat Saya',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        TextButton(
+                          onPressed: _isLoading ? null : _openForgotPassword,
+                          child: Text(
+                            'Lupa Password?',
                             style: textTheme.bodyMedium?.copyWith(
-                              color: AppColors.primaryRed,
+                              color: AppColors.ink,
                             ),
-                          ),
-                        ],
-                      ),
-                      TextButton(
-                        onPressed: _showForgotPasswordUnavailable,
-                        child: Text(
-                          'Lupa Password?',
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.primaryRed,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: screenHeight * 0.05),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: _isLoading ? null : _login,
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.whitePrimary,
-                              ),
-                            )
-                          : Text(
-                              'Login',
-                              style: textTheme.titleSmall?.copyWith(
-                                color: AppColors.whitePrimary,
-                              ),
-                            ),
+                      ],
                     ),
-                  ),
-                ],
+                    SizedBox(height: screenHeight * 0.05),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: _isLoading ? null : _login,
+                        style: _isLoading ? AppTheme.loadingButtonStyle : null,
+                        child: _isLoading
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.whitePrimary,
+                                ),
+                              )
+                            : Text(
+                                'Login',
+                                style: textTheme.titleSmall?.copyWith(
+                                  color: AppColors.whitePrimary,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _openForgotPassword() async {
+    if (!widget.passwordOtpEnabled) {
+      _showForgotPasswordUnavailable();
+      return;
+    }
+
+    final email = await Navigator.of(context).push<String>(
+      AppPageRoute<String>(
+        builder: (_) => ForgotPasswordScreen(
+          initialEmail: _emailController.text.trim(),
+          service: widget.passwordOtpService,
+        ),
+      ),
+    );
+    if (email == null || !mounted) return;
+    setState(() {
+      _emailWasEdited = true;
+      _emailController.text = email;
+      _passwordController.clear();
+    });
+    _showMessage('Password berhasil diganti. Silakan login.');
   }
 
   void _showForgotPasswordUnavailable() {

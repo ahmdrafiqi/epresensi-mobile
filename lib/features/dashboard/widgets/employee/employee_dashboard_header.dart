@@ -1,22 +1,24 @@
-import 'package:e_presensimobile/app/router/app_page_route.dart';
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
-import 'package:e_presensimobile/features/notifications/views/notifications_page.dart';
+import 'package:e_presensimobile/features/notifications/widgets/notification_header_button.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
+import 'package:e_presensimobile/shared/widgets/app_backdrop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Pinned red app bar of the employee dashboard.
+/// Pinned app bar of the dashboards.
 ///
-/// Holds the notification action and fades in a compact name once the
+/// Holds the avatar and the notification action, and fades in a compact name once the
 /// profile hero has scrolled under it ([showCompactTitle]).
 class EmployeeDashboardAppBar extends StatelessWidget {
   final String compactTitle;
+  final String? photoUrl;
   final ValueListenable<bool> showCompactTitle;
 
   const EmployeeDashboardAppBar({
     super.key,
     required this.compactTitle,
+    this.photoUrl,
     required this.showCompactTitle,
   });
 
@@ -29,47 +31,49 @@ class EmployeeDashboardAppBar extends StatelessWidget {
     return SliverAppBar(
       pinned: true,
       automaticallyImplyLeading: false,
-      backgroundColor: colorScheme.primary,
-      foregroundColor: colorScheme.onPrimary,
+      toolbarHeight: 64,
+      backgroundColor: Colors.transparent,
+      foregroundColor: colorScheme.onSurface,
+      flexibleSpace: const AppBackdropBar(),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleSpacing: AppSpacing.screenHorizontal,
-      systemOverlayStyle: SystemUiOverlayStyle.light.copyWith(
+      systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
         statusBarColor: Colors.transparent,
       ),
-      title: ValueListenableBuilder<bool>(
-        valueListenable: showCompactTitle,
-        builder: (context, visible, child) => AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: reduceMotion ? Duration.zero : AppDurations.fast,
-          child: ExcludeSemantics(excluding: !visible, child: child),
-        ),
-        child: Text(
-          compactTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: textTheme.titleMedium?.copyWith(color: colorScheme.onPrimary),
-        ),
+      title: Row(
+        children: [
+          _EmployeeAvatar(name: compactTitle, photoUrl: photoUrl),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: showCompactTitle,
+              builder: (context, visible, child) => AnimatedOpacity(
+                opacity: visible ? 1 : 0,
+                duration: reduceMotion ? Duration.zero : AppDurations.fast,
+                child: ExcludeSemantics(excluding: !visible, child: child),
+              ),
+              child: Text(
+                compactTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.titleMedium,
+              ),
+            ),
+          ),
+        ],
       ),
       actions: [
-        IconButton(
-          tooltip: 'Notifikasi',
-          color: colorScheme.onPrimary,
-          icon: const Icon(Icons.notifications_none_rounded),
-          onPressed: () => Navigator.of(context).push<void>(
-            AppPageRoute<void>(builder: (_) => const NotificationsPage()),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
+        const NotificationHeaderButton(),
+        const SizedBox(width: AppSpacing.lg),
       ],
     );
   }
 }
 
-/// Greeting, name and job details of the signed-in employee, on the red
-/// header background.
+/// Job details, greeting and name of the signed-in employee.
 class EmployeeProfileHero extends StatelessWidget {
   final UserModel user;
   final String greeting;
@@ -101,7 +105,6 @@ class EmployeeProfileHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final onHeader = colorScheme.onPrimary;
     final name = displayName(user);
 
     return Padding(
@@ -112,30 +115,27 @@ class EmployeeProfileHero extends StatelessWidget {
         AppSpacing.xl,
       ),
       child: MergeSemantics(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _EmployeeAvatar(name: name, photoUrl: user.profilePhoto),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    greeting,
-                    style: textTheme.bodyMedium?.copyWith(color: onHeader),
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    name,
-                    style: textTheme.titleLarge?.copyWith(color: onHeader),
-                  ),
-                  const SizedBox(height: AppSpacing.xxs),
-                  Text(
-                    jobDetails(user, roleLabel: roleLabel),
-                    style: textTheme.bodyMedium?.copyWith(color: onHeader),
-                  ),
-                ],
+            Text(
+              jobDetails(user, roleLabel: roleLabel),
+              style: textTheme.bodyMedium?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              greeting,
+              style: textTheme.headlineLarge?.copyWith(
+                color: colorScheme.onSurface,
+              ),
+            ),
+            Text(
+              name,
+              style: textTheme.headlineLarge?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -172,8 +172,8 @@ class _EmployeeAvatar extends StatelessWidget {
 
     return ExcludeSemantics(
       child: CircleAvatar(
-        radius: AppSizes.avatarLg / 2 - 8,
-        backgroundColor: colorScheme.surface,
+        radius: 22,
+        backgroundColor: colorScheme.primary,
         foregroundImage: hasNetworkPhoto ? NetworkImage(url!) : null,
         onForegroundImageError: hasNetworkPhoto ? (_, _) {} : null,
         // Decorative initials must stay inside the fixed-size circle.
@@ -181,8 +181,8 @@ class _EmployeeAvatar extends StatelessWidget {
           maxScaleFactor: 1.2,
           child: Text(
             initials(name),
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: colorScheme.primary),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(color: colorScheme.onPrimary),
           ),
         ),
       ),

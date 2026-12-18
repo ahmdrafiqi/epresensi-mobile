@@ -1,7 +1,12 @@
 import 'package:e_presensimobile/features/attendance/data/attendance_capture_service.dart';
+import 'package:e_presensimobile/features/attendance/data/attendance_service.dart';
 import 'package:e_presensimobile/features/attendance/models/attendance_capture.dart';
+import 'package:e_presensimobile/features/attendance/models/attendance_today.dart';
+import 'package:e_presensimobile/features/auth/presentation/sign_in_again.dart';
+import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:e_presensimobile/features/attendance/widgets/attendance_evidence_preview.dart';
 import 'package:e_presensimobile/features/attendance/widgets/attendance_layout.dart';
+import 'package:e_presensimobile/features/attendance/widgets/attendance_status_parts.dart';
 import 'package:e_presensimobile/features/attendance/widgets/attendance_steps_card.dart';
 import 'package:e_presensimobile/features/attendance/widgets/attendance_today_card.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_time_format.dart';
@@ -13,6 +18,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class AttendancePage extends StatefulWidget {
+  /// Employee number of the signed-in user; attendance is recorded under it.
+  final String? nopek;
+  final AttendanceService? attendanceService;
   final AttendanceCaptureService? captureService;
 
   /// Clock for the "Presensi hari ini" card; injectable for tests.
@@ -20,6 +28,8 @@ class AttendancePage extends StatefulWidget {
 
   const AttendancePage({
     super.key,
+    this.nopek,
+    this.attendanceService,
     this.captureService,
     this.now = DateTime.now,
   });
@@ -30,13 +40,19 @@ class AttendancePage extends StatefulWidget {
 
 class _AttendancePageState extends State<AttendancePage> {
   late final AttendanceCaptureService _captureService;
+  late final AttendanceService _attendanceService;
 
-  _AttendanceStatus _status = _AttendanceStatus.notCheckedIn;
+  /// Null until the server has answered.
+  AttendanceToday? _today;
+  DateTime? _loadedOn;
+  ApiException? _todayError;
+  bool _isLoadingToday = false;
+  ApiException? _sendError;
+  bool _isSending = false;
+
   _AttendanceAction? _pendingAction;
   AttendanceLocation? _location;
   AttendanceEvidence? _evidence;
-  DateTime? _checkInTime;
-  DateTime? _checkOutTime;
   AttendanceCaptureException? _locationError;
   AttendanceCaptureException? _captureError;
   bool _isLocating = false;
@@ -52,6 +68,9 @@ class _AttendancePageState extends State<AttendancePage> {
   void initState() {
     super.initState();
     _captureService = widget.captureService ?? DeviceAttendanceCaptureService();
+    _attendanceService =
+        widget.attendanceService ?? ApiAttendanceService(nopek: widget.nopek);
+    _loadToday();
   }
 
   void _showMessage(String message) {
@@ -61,7 +80,7 @@ class _AttendancePageState extends State<AttendancePage> {
   }
 
   Future<void> _refreshLocation() async {
-    if (_isLocating || _isPreparingAttendance) return;
+    if (_isLocating || _isPreparingAttendance || _isSending) return;
 
     setState(() {
       _isLocating = true;
@@ -81,25 +100,26 @@ class _AttendancePageState extends State<AttendancePage> {
       setState(() {
         _locationError = error;
         _isLocating = false;
+        // A fake location also blocks confirming an earlier capture.
+        if (error.kind == AttendanceCaptureErrorKind.mockedLocation &&
+            _pendingAction != null) {
+          _pendingAction = null;
+          _evidence = null;
+        }
       });
     }
   }
 
   Future<void> _beginAttendanceCapture(_AttendanceAction action) async {
-    if (_isPreparingAttendance) return;
-    if (action == _AttendanceAction.checkIn &&
-        _status != _AttendanceStatus.notCheckedIn) {
-      return;
-    }
-    if (action == _AttendanceAction.checkOut &&
-        _status != _AttendanceStatus.checkedIn) {
-      return;
-    }
+    if (_isPreparingAttendance || _isSending || _isLoadingToday) return;
+    if (_isStatusFromAnotherDay && !await _loadToday()) return;
+    if (!mounted || action != _nextAction) return;
 
     setState(() {
       _isPreparingAttendance = true;
       _locationError = null;
       _captureError = null;
+      _sendError = null;
       _pendingAction = null;
       _evidence = null;
       _captureAction = action;
@@ -164,41 +184,104 @@ class _AttendancePageState extends State<AttendancePage> {
     }
   }
 
-  void _confirmAttendance() {
-    final evidence = _evidence;
-    final action = _pendingAction;
-    if (evidence == null || action == null) {
-      _showMessage('Ambil foto dan lokasi sebelum mengonfirmasi presensi.');
-      return;
-    }
+  // ---------------------------------------------------------------------------
+  // Server
+  // ---------------------------------------------------------------------------
 
-    if (action == _AttendanceAction.checkIn &&
-        _status != _AttendanceStatus.notCheckedIn) {
-      _showMessage('Absen masuk hari ini sudah dimulai.');
-      return;
+  /// Loads what the server has recorded today. Returns whether it succeeded.
+  Future<bool> _loadToday() async {
+    if (_isLoadingToday) return false;
+    setState(() {
+      _isLoadingToday = true;
+      _todayError = null;
+    });
+    try {
+      final today = await _attendanceService.getToday();
+      if (!mounted) return false;
+      setState(() {
+        _today = today;
+        _loadedOn = widget.now();
+        _isLoadingToday = false;
+      });
+      return true;
+    } on ApiException catch (error) {
+      if (!mounted) return false;
+      setState(() {
+        _today = null;
+        _todayError = error;
+        _isLoadingToday = false;
+      });
+      return false;
     }
-    if (action == _AttendanceAction.checkOut &&
-        _status != _AttendanceStatus.checkedIn) {
-      _showMessage('Lakukan absen masuk terlebih dahulu.');
-      return;
-    }
+  }
+
+  Future<void> _refreshToday() async {
+    if (_isPreparingAttendance || _isSending) return;
+    await _loadToday();
+  }
+
+  /// The app can stay open overnight; yesterday's status must not decide
+  /// today's action.
+  bool get _isStatusFromAnotherDay {
+    final loadedOn = _loadedOn;
+    final now = widget.now();
+    return loadedOn == null ||
+        loadedOn.year != now.year ||
+        loadedOn.month != now.month ||
+        loadedOn.day != now.day;
+  }
+
+  Future<void> _confirmAttendance() async {
+    final action = _pendingAction;
+    if (_evidence == null || action == null || _isSending) return;
 
     setState(() {
-      if (action == _AttendanceAction.checkIn) {
-        _status = _AttendanceStatus.checkedIn;
-        _checkInTime = evidence.photoTakenAt;
-      } else {
-        _status = _AttendanceStatus.checkedOut;
-        _checkOutTime = evidence.photoTakenAt;
+      _isSending = true;
+      _sendError = null;
+    });
+    try {
+      final today = action == _AttendanceAction.checkIn
+          ? await _attendanceService.checkIn()
+          : await _attendanceService.checkOut();
+      if (!mounted) return;
+      setState(() => _today = today);
+      _finishSending(action);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (error.kind == ApiErrorKind.signedOut) {
+        setState(() {
+          _sendError = error;
+          _isSending = false;
+        });
+        return;
       }
+      // The answer may have been lost after the record was saved, and sending
+      // a check-in twice is recorded as a check-out. Ask the server first.
+      await _loadToday();
+      if (!mounted) return;
+      if (_isRecorded(action)) {
+        _finishSending(action);
+      } else {
+        setState(() {
+          _sendError = error;
+          _isSending = false;
+        });
+      }
+    }
+  }
+
+  bool _isRecorded(_AttendanceAction action) => switch (action) {
+    _AttendanceAction.checkIn => _today?.checkIn != null,
+    _AttendanceAction.checkOut => _today?.checkOut != null,
+  };
+
+  void _finishSending(_AttendanceAction action) {
+    setState(() {
       _pendingAction = null;
+      _isSending = false;
     });
     HapticFeedback.mediumImpact();
-    _showMessage(
-      action == _AttendanceAction.checkIn
-          ? 'Absen masuk tersimpan di perangkat. Data belum dikirim ke server.'
-          : 'Absen pulang tersimpan di perangkat. Data belum dikirim ke server.',
-    );
+    _showMessage('${_actionName(action)} berhasil dicatat di server.');
   }
 
   Future<void> _openSettings(AttendanceSettingsTarget target) async {
@@ -220,11 +303,23 @@ class _AttendancePageState extends State<AttendancePage> {
   bool get _captureCompleted =>
       _evidence != null && _pendingAction == null && !_isPreparingAttendance;
 
-  _AttendanceAction? get _nextAction => switch (_status) {
-    _AttendanceStatus.notCheckedIn => _AttendanceAction.checkIn,
-    _AttendanceStatus.checkedIn => _AttendanceAction.checkOut,
-    _AttendanceStatus.checkedOut => null,
+  _AttendanceAction? get _nextAction => switch (_dayStatus) {
+    AttendanceDayStatus.notCheckedIn => _AttendanceAction.checkIn,
+    AttendanceDayStatus.checkedIn => _AttendanceAction.checkOut,
+    AttendanceDayStatus.checkedOut ||
+    AttendanceDayStatus.loading ||
+    AttendanceDayStatus.unavailable => null,
   };
+
+  AttendanceDayStatus get _dayStatus {
+    final today = _today;
+    if (today == null) {
+      return _isLoadingToday
+          ? AttendanceDayStatus.loading
+          : AttendanceDayStatus.unavailable;
+    }
+    return AttendanceDayStatus.of(today);
+  }
 
   String _actionName(_AttendanceAction action) =>
       action == _AttendanceAction.checkIn ? 'Absen Masuk' : 'Absen Pulang';
@@ -234,17 +329,14 @@ class _AttendancePageState extends State<AttendancePage> {
     final gutter = AttendanceLayout.gutter(context);
     final evidence = _evidence;
 
-    return CustomScrollView(
+    final content = CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         AppPageHeader(
           title: 'Presensi',
-          // Centered like every other tab header (app-wide convention,
-          // covered by notifications_page_test). Switching to M3 left
-          // alignment on Android must happen for all tabs at once.
-          centerTitle: true,
           actions: const [
             Padding(
-              padding: EdgeInsetsDirectional.only(end: AppSpacing.sm),
+              padding: EdgeInsetsDirectional.only(end: AppSpacing.lg),
               child: NotificationHeaderButton(),
             ),
           ],
@@ -258,9 +350,10 @@ class _AttendancePageState extends State<AttendancePage> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   gutter,
-                  AppSpacing.lg,
+                  AppSpacing.sm,
                   gutter,
-                  AppSpacing.xxl,
+                  // Clears the floating navigation bar.
+                  AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
                 ),
                 // Fixed child count: the evidence slot collapses instead of
                 // being removed, so the entrance animation does not replay.
@@ -288,6 +381,11 @@ class _AttendancePageState extends State<AttendancePage> {
         ),
       ],
     );
+    return RefreshIndicator(
+      onRefresh: _refreshToday,
+      edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
+      child: content,
+    );
   }
 
   Widget _buildTodayCard() {
@@ -297,6 +395,9 @@ class _AttendancePageState extends State<AttendancePage> {
         _captureAction != null &&
         (_locationError != null || _captureError != null);
 
+    final signedOut =
+        (_todayError ?? _sendError)?.kind == ApiErrorKind.signedOut;
+
     final String label;
     final VoidCallback? onPressed;
     if (_isPreparingAttendance) {
@@ -304,6 +405,18 @@ class _AttendancePageState extends State<AttendancePage> {
           ? 'Membuka kamera…'
           : 'Mencari lokasi…';
       onPressed = null;
+    } else if (_isSending) {
+      label = 'Mengirim presensi…';
+      onPressed = null;
+    } else if (_isLoadingToday) {
+      label = 'Memuat status…';
+      onPressed = null;
+    } else if (signedOut) {
+      label = 'Login ulang';
+      onPressed = () => signInAgain(context);
+    } else if (_today == null) {
+      label = 'Muat ulang status';
+      onPressed = _loadToday;
     } else if (pending != null) {
       label = 'Konfirmasi ${_actionName(pending)}';
       onPressed = _confirmAttendance;
@@ -317,25 +430,31 @@ class _AttendancePageState extends State<AttendancePage> {
 
     return AttendanceTodayCard(
       now: widget.now,
-      status: switch (_status) {
-        _AttendanceStatus.notCheckedIn => AttendanceDayStatus.notCheckedIn,
-        _AttendanceStatus.checkedIn => AttendanceDayStatus.checkedIn,
-        _AttendanceStatus.checkedOut => AttendanceDayStatus.checkedOut,
-      },
-      checkInTime: _checkInTime,
-      checkOutTime: _checkOutTime,
+      status: _dayStatus,
+      statusError: _todayError?.message,
+      checkInTime: _today?.checkIn,
+      checkOutTime: _today?.checkOut,
       pendingEvidence: _hasPendingEvidence ? _evidence : null,
       primaryLabel: label,
       onPrimary: onPressed,
-      isBusy: _isPreparingAttendance,
-      onRetake: pending == null || _isPreparingAttendance
+      isBusy: _isPreparingAttendance || _isSending || _isLoadingToday,
+      onRetake:
+          pending == null ||
+              _isPreparingAttendance ||
+              _isSending ||
+              _today == null
           ? null
           : () => _beginAttendanceCapture(pending),
     );
   }
 
   Widget _buildStepsSection() {
-    final action = _captureAction ?? _nextAction ?? _AttendanceAction.checkOut;
+    final action =
+        _captureAction ??
+        _nextAction ??
+        (_dayStatus == AttendanceDayStatus.checkedOut
+            ? _AttendanceAction.checkOut
+            : _AttendanceAction.checkIn);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -361,7 +480,9 @@ class _AttendancePageState extends State<AttendancePage> {
         (_isPreparingAttendance && _phase == _CapturePhase.locating);
 
     final refreshButton = TextButton.icon(
-      onPressed: busy || _isPreparingAttendance ? null : _refreshLocation,
+      onPressed: busy || _isPreparingAttendance || _isSending
+          ? null
+          : _refreshLocation,
       icon: const Icon(Icons.my_location_rounded, size: AppSizes.iconMd),
       label: const Text('Perbarui lokasi'),
     );
@@ -377,7 +498,9 @@ class _AttendancePageState extends State<AttendancePage> {
       return AttendanceStep(
         title: 'Lokasi GPS',
         state: AttendanceStepState.failed,
-        statusLabel: 'Gagal',
+        statusLabel: error.kind == AttendanceCaptureErrorKind.mockedLocation
+            ? 'Lokasi palsu'
+            : 'Gagal',
         details: [
           AttendanceInlineMessage(
             message: error.message,
@@ -486,6 +609,28 @@ class _AttendancePageState extends State<AttendancePage> {
       color: theme.colorScheme.onSurfaceVariant,
     );
 
+    final sendError = _sendError;
+
+    if (_isSending) {
+      return const AttendanceStep(
+        title: 'Konfirmasi',
+        state: AttendanceStepState.inProgress,
+        statusLabel: 'Mengirim ke server…',
+      );
+    }
+    if (sendError != null) {
+      return AttendanceStep(
+        title: 'Konfirmasi',
+        state: AttendanceStepState.failed,
+        statusLabel: 'Belum terkirim',
+        details: [
+          AttendanceInlineMessage(
+            message: sendError.message,
+            tone: AttendanceMessageTone.error,
+          ),
+        ],
+      );
+    }
     if (_hasPendingEvidence && !_isPreparingAttendance) {
       return AttendanceStep(
         title: 'Konfirmasi',
@@ -504,12 +649,7 @@ class _AttendancePageState extends State<AttendancePage> {
         title: 'Konfirmasi',
         state: AttendanceStepState.done,
         statusLabel: 'Selesai',
-        details: [
-          Text(
-            'Tersimpan di perangkat, belum dikirim ke server.',
-            style: muted,
-          ),
-        ],
+        details: [Text('Presensi sudah dicatat di server.', style: muted)],
       );
     }
     return const AttendanceStep(
@@ -533,8 +673,6 @@ class _AttendancePageState extends State<AttendancePage> {
     );
   }
 }
-
-enum _AttendanceStatus { notCheckedIn, checkedIn, checkedOut }
 
 enum _AttendanceAction { checkIn, checkOut }
 

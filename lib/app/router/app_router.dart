@@ -29,6 +29,15 @@ class ApiConstants {
   static String get login => '$baseUrl/login';
   static String get logout => '$baseUrl/logout';
   static String get currentUser => '$baseUrl/me';
+  static String get passwordOtpRequest => '$baseUrl/password-otp/request';
+  static String get passwordOtpVerify => '$baseUrl/password-otp/verify';
+  static String get passwordOtpReset => '$baseUrl/password-otp/reset';
+
+  /// Turns on "Lupa password" with OTP. Off until the backend endpoints
+  /// (docs/KEBUTUHAN_API_BACKEND.md, A4) are live.
+  static const passwordOtpEnabled = bool.fromEnvironment(
+    'PASSWORD_OTP_ENABLED',
+  );
 }
 
 class DashboardRouteArgs {

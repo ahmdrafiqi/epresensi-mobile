@@ -1,9 +1,11 @@
+import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pekerja.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_manager.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pengawas.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _expectTabPage(
@@ -17,7 +19,7 @@ Future<void> _expectTabPage(
 
   await tester.tap(
     find.descendant(
-      of: find.byType(NavigationBar),
+      of: find.byType(DashboardNavigationBar),
       matching: find.text(destination),
     ),
   );
@@ -30,14 +32,16 @@ Future<void> _expectTabPage(
   }
   if (destination == 'Pengajuan') {
     expect(
-      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      tester
+          .widget<DashboardNavigationBar>(find.byType(DashboardNavigationBar))
+          .selectedIndex,
       2,
     );
   }
 
   await tester.tap(
     find.descendant(
-      of: find.byType(NavigationBar),
+      of: find.byType(DashboardNavigationBar),
       matching: find.text('Beranda'),
     ),
   );
@@ -46,6 +50,7 @@ Future<void> _expectTabPage(
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('navbar pekerja membuka halaman setiap tab', (tester) async {
     const dashboard = DashboardPekerja(
       user: UserModel(
@@ -81,7 +86,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: dashboard));
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(DashboardNavigationBar),
         matching: find.text('Profil'),
       ),
     );
@@ -124,7 +129,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: dashboard));
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(DashboardNavigationBar),
         matching: find.text('Profil'),
       ),
     );
@@ -153,7 +158,7 @@ void main() {
       tester,
       dashboard: dashboard,
       destination: 'Validasi',
-      visibleText: 'Fitur validasi tim belum tersedia.',
+      visibleText: 'Selesai',
       homeText: 'Validasi tim',
     );
     await _expectTabPage(
@@ -167,7 +172,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: dashboard));
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(DashboardNavigationBar),
         matching: find.text('Profil'),
       ),
     );

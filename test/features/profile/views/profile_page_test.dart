@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
@@ -81,7 +80,7 @@ Finder get _confirmKeluar => find.descendant(
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets('header: "Profil", red, centered, notification button', (
+  testWidgets('header: "Profil", left-aligned, notification button', (
     tester,
   ) async {
     await _pump(tester);
@@ -90,11 +89,11 @@ void main() {
       find.byKey(const ValueKey('profile-header')),
     );
     expect(header.title, 'Profil');
-    expect(header.centerTitle, isTrue);
+    expect(header.centerTitle, isFalse);
     final appBar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));
-    expect(appBar.backgroundColor, AppColors.primaryRed);
+    expect(appBar.backgroundColor, Colors.transparent);
     expect(appBar.primary, isTrue);
-    expect(appBar.systemOverlayStyle?.statusBarColor, AppColors.primaryRed);
+    expect(appBar.systemOverlayStyle?.statusBarColor, Colors.transparent);
     expect(find.byIcon(Icons.arrow_back), findsNothing);
   });
 
@@ -102,7 +101,7 @@ void main() {
     await _pump(tester);
     await tester.tap(find.byTooltip('Notifikasi'));
     await tester.pumpAndSettle();
-    expect(find.text('Belum ada notifikasi'), findsOneWidget);
+    expect(find.text('Notifikasi belum tersedia'), findsOneWidget);
   });
 
   testWidgets('shows account data; role once; no unavailable menus', (

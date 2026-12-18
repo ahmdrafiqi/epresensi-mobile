@@ -11,14 +11,14 @@ import 'app_text_styles.dart';
 class AppTheme {
   static const ColorScheme lightColorScheme = ColorScheme(
     brightness: Brightness.light,
-    primary: AppColors.primaryRed,
+    primary: AppColors.primary,
     onPrimary: AppColors.card,
-    primaryContainer: AppColors.primaryRedSoft,
-    onPrimaryContainer: AppColors.onPrimaryRedSoft,
-    secondary: AppColors.primaryNavy,
+    primaryContainer: AppColors.primarySoft,
+    onPrimaryContainer: AppColors.onPrimarySoft,
+    secondary: AppColors.ink,
     onSecondary: AppColors.card,
-    secondaryContainer: AppColors.primaryNavySoft,
-    onSecondaryContainer: AppColors.primaryNavy,
+    secondaryContainer: AppColors.inkSoft,
+    onSecondaryContainer: AppColors.ink,
     tertiary: AppColors.statusInfo,
     onTertiary: AppColors.card,
     tertiaryContainer: AppColors.statusInfoContainer,
@@ -39,10 +39,22 @@ class AppTheme {
     outlineVariant: AppColors.border,
     shadow: AppColors.black,
     scrim: AppColors.black,
-    inverseSurface: AppColors.primaryNavy,
+    inverseSurface: AppColors.ink,
     onInverseSurface: AppColors.background,
-    inversePrimary: Color(0xFFFCA5A5),
+    inversePrimary: AppColors.primarySoft,
     surfaceTint: AppColors.transparent,
+  );
+
+  /// For a primary button that is disabled because it is working: keeps the
+  /// pressed brand tone, so "busy" never looks like "unavailable".
+  static final ButtonStyle loadingButtonStyle = ButtonStyle(
+    backgroundColor: WidgetStateProperty.resolveWith(
+      (states) =>
+          states.contains(WidgetState.disabled) ? AppColors.primaryDark : null,
+    ),
+    foregroundColor: WidgetStateProperty.resolveWith(
+      (states) => states.contains(WidgetState.disabled) ? AppColors.card : null,
+    ),
   );
 
   static ThemeData get lightTheme {
@@ -68,10 +80,10 @@ class AppTheme {
     final primaryButtonStyle = ButtonStyle(
       backgroundColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.disabled)) {
-          return AppColors.border;
+          return AppColors.disabledFill;
         }
         if (states.contains(WidgetState.pressed)) {
-          return AppColors.primaryRedDark;
+          return AppColors.primaryDark;
         }
         return scheme.primary;
       }),
@@ -122,7 +134,7 @@ class AppTheme {
       // App bar ---------------------------------------------------------------
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
-        foregroundColor: AppColors.primaryNavy,
+        foregroundColor: AppColors.ink,
         surfaceTintColor: AppColors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -130,7 +142,7 @@ class AppTheme {
         titleSpacing: AppSpacing.lg,
         titleTextStyle: textTheme.titleLarge,
         iconTheme: const IconThemeData(
-          color: AppColors.primaryNavy,
+          color: AppColors.ink,
           size: AppSizes.iconLg,
         ),
         systemOverlayStyle: SystemUiOverlayStyle.dark,
@@ -150,10 +162,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: AppRadius.cardRadius,
-          side: BorderSide(color: AppColors.border),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadius.cardRadius),
       ),
 
       // Lists -----------------------------------------------------------------
@@ -183,20 +192,27 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(style: primaryButtonStyle),
       filledButtonTheme: FilledButtonThemeData(style: primaryButtonStyle),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primaryNavy,
-          disabledForegroundColor: AppColors.whiteDisabled,
-          minimumSize: buttonMinSize,
-          padding: buttonPadding,
-          shape: controlShape,
-          side: const BorderSide(color: AppColors.outline),
-          textStyle: textTheme.labelLarge,
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              foregroundColor: AppColors.ink,
+              disabledForegroundColor: AppColors.textSecondary,
+              minimumSize: buttonMinSize,
+              padding: buttonPadding,
+              shape: controlShape,
+              side: const BorderSide(color: AppColors.outline),
+              textStyle: textTheme.labelLarge,
+            ).copyWith(
+              backgroundColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.pressed)
+                    ? AppColors.inkSoft
+                    : AppColors.card,
+              ),
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primaryRed,
-          disabledForegroundColor: AppColors.whiteDisabled,
+          foregroundColor: AppColors.ink,
+          disabledForegroundColor: AppColors.textSecondary,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
@@ -207,12 +223,29 @@ class AppTheme {
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(
-          foregroundColor: AppColors.primaryNavy,
+          foregroundColor: AppColors.ink,
           minimumSize: const Size.square(AppSizes.minTouchTarget),
         ),
       ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.primary
+                : AppColors.card,
+          ),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: AppColors.border),
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? AppColors.card
+                : AppColors.textMuted,
+          ),
+        ),
+      ),
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primaryRed,
+        backgroundColor: AppColors.primary,
         foregroundColor: AppColors.card,
         elevation: 2,
         shape: RoundedRectangleBorder(
@@ -231,10 +264,7 @@ class AppTheme {
         ),
         border: inputBorder(AppColors.outline),
         enabledBorder: inputBorder(AppColors.outline),
-        focusedBorder: inputBorder(
-          AppColors.primaryNavy,
-          AppSizes.focusBorderWidth,
-        ),
+        focusedBorder: inputBorder(AppColors.ink, AppSizes.focusBorderWidth),
         errorBorder: inputBorder(scheme.error),
         focusedErrorBorder: inputBorder(
           scheme.error,
@@ -243,7 +273,7 @@ class AppTheme {
         disabledBorder: inputBorder(AppColors.border),
         labelStyle: textTheme.bodyLarge?.copyWith(color: AppColors.textMuted),
         floatingLabelStyle: textTheme.labelMedium?.copyWith(
-          color: AppColors.primaryNavy,
+          color: AppColors.ink,
         ),
         hintStyle: textTheme.bodyLarge?.copyWith(
           color: AppColors.textSecondary,
@@ -256,9 +286,9 @@ class AppTheme {
         suffixIconColor: AppColors.textMuted,
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: AppColors.primaryNavy,
-        selectionColor: AppColors.primaryNavy.withValues(alpha: 0.2),
-        selectionHandleColor: AppColors.primaryNavy,
+        cursorColor: AppColors.ink,
+        selectionColor: AppColors.ink.withValues(alpha: 0.2),
+        selectionHandleColor: AppColors.ink,
       ),
       checkboxTheme: CheckboxThemeData(
         shape: RoundedRectangleBorder(
@@ -273,20 +303,20 @@ class AppTheme {
         backgroundColor: AppColors.card,
         surfaceTintColor: AppColors.transparent,
         elevation: 0,
-        indicatorColor: AppColors.primaryRedSoft,
+        indicatorColor: AppColors.primarySoft,
         indicatorShape: const StadiumBorder(),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             size: AppSizes.iconLg,
-            color: selected ? AppColors.primaryRed : AppColors.textMuted,
+            color: selected ? AppColors.primary : AppColors.textMuted,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return textTheme.labelMedium?.copyWith(
-            color: selected ? AppColors.primaryRed : AppColors.textMuted,
+            color: selected ? AppColors.primary : AppColors.textMuted,
           );
         }),
       ),
@@ -294,16 +324,16 @@ class AppTheme {
         backgroundColor: AppColors.card,
         elevation: 0,
         type: BottomNavigationBarType.fixed,
-        selectedItemColor: AppColors.primaryRed,
+        selectedItemColor: AppColors.primary,
         unselectedItemColor: AppColors.textMuted,
         selectedLabelStyle: textTheme.labelMedium,
         unselectedLabelStyle: textTheme.labelMedium,
         showUnselectedLabels: true,
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: AppColors.primaryRed,
+        labelColor: AppColors.primary,
         unselectedLabelColor: AppColors.textMuted,
-        indicatorColor: AppColors.primaryRed,
+        indicatorColor: AppColors.primary,
         dividerColor: AppColors.border,
         labelStyle: textTheme.labelLarge,
         unselectedLabelStyle: textTheme.labelLarge,
@@ -312,7 +342,7 @@ class AppTheme {
       // Chips -----------------------------------------------------------------
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.card,
-        selectedColor: AppColors.primaryRedSoft,
+        selectedColor: AppColors.primarySoft,
         disabledColor: AppColors.surfaceMuted,
         side: const BorderSide(color: AppColors.border),
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.chip),
@@ -320,13 +350,13 @@ class AppTheme {
           color: AppColors.textPrimary,
         ),
         secondaryLabelStyle: textTheme.labelMedium?.copyWith(
-          color: AppColors.onPrimaryRedSoft,
+          color: AppColors.onPrimarySoft,
         ),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
           vertical: AppSpacing.xs,
         ),
-        checkmarkColor: AppColors.primaryRed,
+        checkmarkColor: AppColors.primary,
       ),
 
       // Overlays --------------------------------------------------------------
@@ -341,6 +371,10 @@ class AppTheme {
         ),
         barrierColor: AppColors.scrim,
       ),
+      datePickerTheme: const DatePickerThemeData(
+        backgroundColor: AppColors.card,
+        surfaceTintColor: AppColors.transparent,
+      ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.card,
         surfaceTintColor: AppColors.transparent,
@@ -353,15 +387,15 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.primaryNavy,
+        backgroundColor: AppColors.ink,
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: AppColors.card),
-        actionTextColor: AppColors.primaryRedSoft,
+        actionTextColor: AppColors.primarySoft,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.control),
         elevation: 0,
       ),
       tooltipTheme: TooltipThemeData(
         decoration: const BoxDecoration(
-          color: AppColors.primaryNavy,
+          color: AppColors.ink,
           borderRadius: BorderRadius.all(Radius.circular(AppRadius.sm)),
         ),
         textStyle: textTheme.bodySmall?.copyWith(color: AppColors.card),
@@ -369,12 +403,12 @@ class AppTheme {
 
       // Feedback --------------------------------------------------------------
       progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.primaryRed,
+        color: AppColors.primary,
         linearTrackColor: AppColors.border,
         circularTrackColor: AppColors.transparent,
       ),
       badgeTheme: BadgeThemeData(
-        backgroundColor: AppColors.primaryRed,
+        backgroundColor: AppColors.primary,
         textColor: AppColors.card,
         textStyle: textTheme.labelSmall,
       ),

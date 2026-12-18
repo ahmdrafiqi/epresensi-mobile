@@ -1,15 +1,23 @@
 import 'dart:typed_data';
 
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
+import 'package:e_presensimobile/app/theme/app_theme.dart';
+import 'package:e_presensimobile/features/attendance/widgets/attendance_steps_card.dart';
+import 'package:e_presensimobile/features/auth/presentation/sign_in_again.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:e_presensimobile/features/notifications/widgets/notification_header_button.dart';
+import 'package:e_presensimobile/features/requests/data/leave_request_service.dart';
+import 'package:e_presensimobile/features/requests/models/leave_request.dart';
+import 'package:e_presensimobile/features/requests/widgets/pending_requests_section.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_attachment_section.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_date_field.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_form_parts.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_type_selector.dart';
+import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:e_presensimobile/shared/widgets/adaptive_date_picker.dart';
 import 'package:e_presensimobile/shared/widgets/adaptive_dialog.dart';
 import 'package:e_presensimobile/shared/widgets/app_page_header.dart';
+import 'package:e_presensimobile/shared/widgets/button_loading_indicator.dart';
 import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/cupertino.dart';
@@ -18,12 +26,17 @@ import 'package:flutter/services.dart';
 
 typedef SubmissionAttachmentPicker = Future<PlatformFile?> Function();
 
-/// Pengajuan tab (pekerja and manager): Cuti / Izin request form.
-///
-/// There is no request endpoint yet. A valid form shows an inline notice that
-/// the service is unavailable and keeps every input; nothing is sent or
-/// simulated. Spec: `design-system/e-presensi/pages/pengajuan.md`.
+/// Pengajuan tab (pekerja and manager): Cuti / Izin request form and the
+/// requests still waiting for approval.
+/// Spec: `design-system/e-presensi/pages/pengajuan.md`.
 class SubmissionPage extends StatefulWidget {
+  /// Employee number of the signed-in user; requests are filed under it.
+  final String? nopek;
+  final LeaveRequestService? service;
+
+  /// Off until the server accepts files; a file must not look sent when it
+  /// is not.
+  final bool attachmentsEnabled;
   final SubmissionAttachmentPicker? pickAttachment;
 
   /// Device clock for the earliest selectable date; injectable for tests.
@@ -31,13 +44,12 @@ class SubmissionPage extends StatefulWidget {
 
   const SubmissionPage({
     super.key,
+    this.nopek,
+    this.service,
+    this.attachmentsEnabled = false,
     this.pickAttachment,
     this.now = DateTime.now,
   });
-
-  static const notConnectedMessage =
-      'Pengajuan belum dapat dikirim karena layanan pengajuan belum '
-      'tersedia. Isian Anda tetap ada di formulir.';
 
   @override
   State<SubmissionPage> createState() => _SubmissionPageState();
@@ -46,30 +58,52 @@ class SubmissionPage extends StatefulWidget {
 class _SubmissionPageState extends State<SubmissionPage> {
   static const _attachmentLimit = 5 * 1024 * 1024;
   static const _submissionTypes = ['Cuti', 'Izin'];
+  static const _permitTypes = {
+    'Sakit': LeaveRequest.sickPermit,
+    'Khusus': LeaveRequest.specialPermit,
+  };
   static const _reasonMaxLength = 250;
   static const _tooLargeMessage = 'Ukuran file maksimal 5 MB.';
 
   final _formKey = GlobalKey<FormState>();
   final _typeKey = GlobalKey<FormFieldState<void>>();
+  final _permitKey = GlobalKey<FormFieldState<void>>();
   final _startKey = GlobalKey<FormFieldState<void>>();
   final _endKey = GlobalKey<FormFieldState<void>>();
   final _reasonKey = GlobalKey<FormFieldState<String>>();
   final _typeFocus = FocusNode(debugLabel: 'type');
+  final _permitFocus = FocusNode(debugLabel: 'permit');
   final _startFocus = FocusNode(debugLabel: 'start');
   final _endFocus = FocusNode(debugLabel: 'end');
   final _reasonFocus = FocusNode(debugLabel: 'reason');
   final _reasonController = TextEditingController();
 
+  late final LeaveRequestService _service;
+
+  /// Null while loading or after an error.
+  List<LeaveRequest>? _pending;
+  ApiException? _pendingError;
+  ApiException? _sendError;
+  bool _isSending = false;
+
   String? _submissionType;
+  String? _permitType;
   DateTime? _startDate;
   DateTime? _endDate;
   PlatformFile? _attachment;
   String? _attachmentError;
-  bool _showNotConnected = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _service = widget.service ?? ApiLeaveRequestService(nopek: widget.nopek);
+    _loadPending();
+  }
 
   @override
   void dispose() {
     _typeFocus.dispose();
+    _permitFocus.dispose();
     _startFocus.dispose();
     _endFocus.dispose();
     _reasonFocus.dispose();
@@ -84,7 +118,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
       _reasonController.text.isNotEmpty ||
       _attachment != null ||
       _attachmentError != null ||
-      _showNotConnected;
+      _sendError != null;
 
   /// Inclusive calendar days; computed in UTC so DST never shifts it.
   int? get _durationInDays {
@@ -106,9 +140,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
     if (field != null && field.hasError) field.validate();
   }
 
-  void _onEdited() {
-    if (_showNotConnected) _showNotConnected = false;
-  }
+  void _onEdited() => _sendError = null;
 
   void _selectType(String type) {
     setState(() {
@@ -116,6 +148,14 @@ class _SubmissionPageState extends State<SubmissionPage> {
       _onEdited();
     });
     _recheck(_typeKey);
+  }
+
+  void _selectPermitType(String type) {
+    setState(() {
+      _permitType = type;
+      _onEdited();
+    });
+    _recheck(_permitKey);
   }
 
   Future<void> _selectDate({required bool isStartDate}) async {
@@ -259,17 +299,87 @@ class _SubmissionPageState extends State<SubmissionPage> {
     );
   }
 
+  Future<void> _loadPending() async {
+    setState(() => _pendingError = null);
+    try {
+      final pending = await _service.getPending();
+      if (mounted) setState(() => _pending = pending);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _pending = null;
+        _pendingError = error;
+      });
+    }
+  }
+
   Future<void> _submit() async {
+    if (_isSending) return;
     FocusScope.of(context).unfocus();
     final isValid = _formKey.currentState?.validate() ?? false;
-    setState(() => _showNotConnected = isValid);
-    if (!isValid) await _revealFirstInvalid();
+    setState(() => _sendError = null);
+    if (!isValid) {
+      await _revealFirstInvalid();
+      return;
+    }
+
+    final request = LeaveRequest(
+      type: _submissionType == 'Cuti'
+          ? LeaveRequest.annualLeave
+          : _permitTypes[_permitType]!,
+      from: _startDate!,
+      to: _endDate!,
+      reason: _reasonController.text.trim(),
+    );
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Kirim pengajuan?',
+      message:
+          '${request.type}, '
+          '${PendingRequestsSection.dateRange(request.from, request.to)} '
+          '($_durationInDays hari). Pengajuan yang sudah dikirim tidak dapat '
+          'diubah dari aplikasi.',
+      confirmLabel: 'Kirim',
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isSending = true);
+    ApiException? failure;
+    try {
+      await _service.submit(request);
+    } on ApiException catch (error) {
+      failure = error;
+    }
+    if (!mounted) return;
+    await _loadPending();
+    if (!mounted) return;
+    // The answer may have been lost after the request was saved.
+    final isSaved =
+        failure == null ||
+        (failure.kind == ApiErrorKind.noAnswer &&
+            (_pending?.contains(request) ?? false));
+    setState(() {
+      _isSending = false;
+      _sendError = isSaved ? null : failure;
+    });
+    if (!isSaved) return;
+
+    _resetForm();
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Pengajuan terkirim dan menunggu persetujuan.'),
+        ),
+      );
   }
 
   /// Scrolls to and focuses the first field with an error.
   Future<void> _revealFirstInvalid() async {
     final fields = <(GlobalKey<FormFieldState<Object?>>, FocusNode)>[
       (_typeKey, _typeFocus),
+      (_permitKey, _permitFocus),
       (_startKey, _startFocus),
       (_endKey, _endFocus),
       (_reasonKey, _reasonFocus),
@@ -295,23 +405,27 @@ class _SubmissionPageState extends State<SubmissionPage> {
     final confirmed = await showAppConfirmDialog(
       context,
       title: 'Kosongkan formulir?',
-      message:
-          'Jenis, tanggal, alasan, dan lampiran yang sudah diisi akan '
-          'dihapus.',
+      message: widget.attachmentsEnabled
+          ? 'Jenis, tanggal, alasan, dan lampiran yang sudah diisi akan '
+                'dihapus.'
+          : 'Jenis, tanggal, dan alasan yang sudah diisi akan dihapus.',
       confirmLabel: 'Kosongkan',
       destructive: true,
     );
-    if (!confirmed || !mounted) return;
+    if (confirmed && mounted) _resetForm();
+  }
 
+  void _resetForm() {
     _formKey.currentState?.reset();
     _reasonController.clear();
     setState(() {
       _submissionType = null;
+      _permitType = null;
       _startDate = null;
       _endDate = null;
       _attachment = null;
       _attachmentError = null;
-      _showNotConnected = false;
+      _sendError = null;
     });
   }
 
@@ -319,15 +433,15 @@ class _SubmissionPageState extends State<SubmissionPage> {
   Widget build(BuildContext context) {
     final gutter = EmployeeLayout.gutter(context);
 
-    return CustomScrollView(
+    final content = CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         const AppPageHeader(
           title: 'Pengajuan',
-          centerTitle: true,
           actions: [
             Padding(
-              padding: EdgeInsetsDirectional.only(end: AppSpacing.sm),
+              padding: EdgeInsetsDirectional.only(end: AppSpacing.lg),
               child: NotificationHeaderButton(),
             ),
           ],
@@ -341,32 +455,43 @@ class _SubmissionPageState extends State<SubmissionPage> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   gutter,
-                  AppSpacing.lg,
+                  AppSpacing.sm,
                   gutter,
-                  AppSpacing.xxl,
+                  // Clears the floating navigation bar.
+                  AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
                 ),
-                child: Form(
-                  key: _formKey,
-                  child: StaggeredEntranceList(
-                    spacingAfter: const [
-                      AppSpacing.section,
-                      AppSpacing.section,
-                      AppSpacing.section,
-                      AppSpacing.section,
-                    ],
-                    children: [
-                      _buildTypeField(),
-                      _buildDateFields(context),
-                      _buildReasonField(),
-                      RequestAttachmentSection(
-                        attachment: _attachment,
-                        errorText: _attachmentError,
-                        onPick: _selectAttachment,
-                        onRemove: _removeAttachment,
-                        onView: _previewAction(_attachment),
+                child: AbsorbPointer(
+                  absorbing: _isSending,
+                  child: Form(
+                    key: _formKey,
+                    child: StaggeredEntranceList(
+                      spacingAfter: List.filled(
+                        widget.attachmentsEnabled ? 5 : 4,
+                        AppSpacing.section,
                       ),
-                      _buildActions(context),
-                    ],
+                      children: [
+                        _buildTypeField(),
+                        _buildDateFields(context),
+                        _buildReasonField(),
+                        if (widget.attachmentsEnabled)
+                          RequestAttachmentSection(
+                            attachment: _attachment,
+                            errorText: _attachmentError,
+                            onPick: _selectAttachment,
+                            onRemove: _removeAttachment,
+                            onView: _previewAction(_attachment),
+                          ),
+                        _buildActions(context),
+                        if (_isRefused)
+                          const SizedBox.shrink()
+                        else
+                          PendingRequestsSection(
+                            requests: _pending,
+                            error: _pendingError?.message,
+                            onRetry: _loadPending,
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -375,9 +500,56 @@ class _SubmissionPageState extends State<SubmissionPage> {
         ),
       ],
     );
+    return RefreshIndicator(
+      onRefresh: _loadPending,
+      edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
+      child: content,
+    );
   }
 
+  /// The server does not accept requests from this account at all.
+  bool get _isRefused => _pendingError?.kind == ApiErrorKind.refused;
+
   Widget _buildTypeField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_isRefused) ...[
+          AttendanceInlineMessage(
+            message: _pendingError!.message,
+            tone: AttendanceMessageTone.error,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        _buildMainTypeField(),
+        if (_submissionType == 'Izin') ...[
+          const SizedBox(height: AppSpacing.lg),
+          FormField<void>(
+            key: _permitKey,
+            validator: (_) => _permitType == null ? 'Pilih jenis izin.' : null,
+            builder: (field) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const RequestFieldLabel('Jenis izin', required: true),
+                RequestTypeSelector(
+                  label: 'Jenis izin',
+                  types: _permitTypes.keys.toList(),
+                  selected: _permitType,
+                  onChanged: _selectPermitType,
+                  focusNode: _permitFocus,
+                  errorText: field.errorText,
+                ),
+                if (field.errorText != null)
+                  RequestFieldError(field.errorText!),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildMainTypeField() {
     return FormField<void>(
       key: _typeKey,
       validator: (_) =>
@@ -497,8 +669,10 @@ class _SubmissionPageState extends State<SubmissionPage> {
   }
 
   Widget _buildActions(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
+    final sendError = _sendError;
+    final signedOut =
+        (sendError ?? _pendingError)?.kind == ApiErrorKind.signedOut;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -506,14 +680,34 @@ class _SubmissionPageState extends State<SubmissionPage> {
         RequestButtonBox(
           minHeight: AppSizes.buttonHeightLarge,
           child: FilledButton(
-            onPressed: _submit,
-            child: const Text('Kirim pengajuan', textAlign: TextAlign.center),
+            onPressed: _isSending
+                ? null
+                : signedOut
+                ? () => signInAgain(context)
+                : _submit,
+            style: _isSending ? AppTheme.loadingButtonStyle : null,
+            child: _isSending
+                ? const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox.square(
+                        dimension: AppSizes.iconMd,
+                        child: ButtonLoadingIndicator(),
+                      ),
+                      SizedBox(width: AppSpacing.sm),
+                      Flexible(child: Text('Mengirim pengajuan…')),
+                    ],
+                  )
+                : Text(
+                    signedOut ? 'Login ulang' : 'Kirim pengajuan',
+                    textAlign: TextAlign.center,
+                  ),
           ),
         ),
         const SizedBox(height: AppSpacing.sm),
         RequestButtonBox(
           child: TextButton(
-            onPressed: _isDirty ? _clearForm : null,
+            onPressed: _isDirty && !_isSending ? _clearForm : null,
             style: TextButton.styleFrom(
               foregroundColor: colorScheme.onSurfaceVariant,
             ),
@@ -523,32 +717,11 @@ class _SubmissionPageState extends State<SubmissionPage> {
             ),
           ),
         ),
-        if (_showNotConnected) ...[
+        if (sendError != null) ...[
           const SizedBox(height: AppSpacing.md),
-          Semantics(
-            container: true,
-            liveRegion: true,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ExcludeSemantics(
-                  child: Icon(
-                    Icons.info_outline_rounded,
-                    size: AppSizes.iconMd,
-                    color: colorScheme.secondary,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    SubmissionPage.notConnectedMessage,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colorScheme.secondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          AttendanceInlineMessage(
+            message: '${sendError.message} Isian Anda tetap ada di formulir.',
+            tone: AttendanceMessageTone.error,
           ),
         ],
       ],

@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/app/theme/app_accent.dart';
 import 'package:e_presensimobile/app/theme/app_colors.dart';
 import 'package:e_presensimobile/app/theme/app_status_colors.dart';
 import 'package:e_presensimobile/app/theme/app_theme.dart';
@@ -19,8 +20,8 @@ void main() {
   test('color scheme keeps Pertamina red and navy brand colors', () {
     final scheme = AppTheme.lightTheme.colorScheme;
 
-    expect(scheme.primary, AppColors.primaryRed);
-    expect(scheme.secondary, AppColors.primaryNavy);
+    expect(scheme.primary, AppColors.primary);
+    expect(scheme.secondary, AppColors.ink);
     expect(AppTheme.lightTheme.scaffoldBackgroundColor, AppColors.background);
   });
 
@@ -45,10 +46,17 @@ void main() {
   test('text and status pairs meet WCAG AA (4.5:1)', () {
     const white = AppColors.card;
     final pairs = <String, (Color, Color)>{
-      'onPrimary/primary': (white, AppColors.primaryRed),
-      'navy/background': (AppColors.primaryNavy, AppColors.background),
+      'onPrimary/primary': (white, AppColors.primary),
+      'navy/background': (AppColors.ink, AppColors.background),
       'textPrimary/white': (AppColors.textPrimary, white),
       'textMuted/background': (AppColors.textMuted, AppColors.background),
+      'textMuted/page': (AppColors.textMuted, AppColors.background),
+      'textMuted/surfaceMuted': (AppColors.textMuted, AppColors.surfaceMuted),
+      'navy/navySoft': (AppColors.ink, AppColors.inkSoft),
+      'nav selected': (AppColors.primary, AppColors.primarySoft),
+      'disabled label': (AppColors.textSecondary, AppColors.disabledFill),
+      'hint/white': (AppColors.textSecondary, white),
+      'busy button': (white, AppColors.primaryDark),
       'success/white': (AppColors.statusSuccess, white),
       'warning/white': (AppColors.statusWarning, white),
       'info/white': (AppColors.statusInfo, white),
@@ -69,10 +77,7 @@ void main() {
         AppColors.onStatusErrorContainer,
         AppColors.statusErrorContainer,
       ),
-      'onPrimaryRedSoft': (
-        AppColors.onPrimaryRedSoft,
-        AppColors.primaryRedSoft,
-      ),
+      'onPrimaryRedSoft': (AppColors.onPrimarySoft, AppColors.primarySoft),
     };
 
     for (final entry in pairs.entries) {
@@ -82,6 +87,35 @@ void main() {
         greaterThanOrEqualTo(4.5),
         reason: '${entry.key} contrast too low',
       );
+    }
+  });
+
+  test('busy primary buttons stay red instead of looking disabled', () {
+    const disabled = {WidgetState.disabled};
+    final busy = AppTheme.loadingButtonStyle;
+    final normal = AppTheme.lightTheme.filledButtonTheme.style!;
+
+    expect(busy.backgroundColor!.resolve(disabled), AppColors.primaryDark);
+    expect(busy.foregroundColor!.resolve(disabled), AppColors.card);
+    expect(normal.backgroundColor!.resolve(disabled), AppColors.disabledFill);
+    // Enabled buttons fall back to the theme.
+    expect(busy.backgroundColor!.resolve({}), isNull);
+  });
+
+  test('accents: white icon is >= 3:1 and text on the soft fill >= 4.5:1', () {
+    for (final accent in AppAccent.values) {
+      expect(
+        _contrast(AppColors.card, accent.solid),
+        greaterThanOrEqualTo(3),
+        reason: '${accent.name} icon',
+      );
+      for (final text in [AppColors.textMuted, AppColors.ink]) {
+        expect(
+          _contrast(text, accent.soft),
+          greaterThanOrEqualTo(4.5),
+          reason: '${accent.name} text',
+        );
+      }
     }
   });
 

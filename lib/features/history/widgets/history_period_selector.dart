@@ -62,6 +62,7 @@ class _CupertinoSegments extends StatelessWidget {
     return SizedBox(
       width: double.infinity,
       child: CupertinoSlidingSegmentedControl<HistoryPeriod>(
+        backgroundColor: colorScheme.secondaryContainer,
         groupValue: selected,
         onValueChanged: (value) {
           if (value != null) onChanged(value);
@@ -112,7 +113,8 @@ class _VerticalOptions extends StatelessWidget {
               inMutuallyExclusiveGroup: true,
               child: ListTile(
                 selected: options[index] == selected,
-                selectedColor: colorScheme.primary,
+                selectedColor: colorScheme.secondary,
+                selectedTileColor: colorScheme.secondaryContainer,
                 title: Text(options[index].label),
                 trailing: options[index] == selected
                     ? const Icon(Icons.check_rounded)

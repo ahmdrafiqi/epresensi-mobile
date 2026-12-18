@@ -238,10 +238,10 @@ class AttendanceInlineMessage extends StatelessWidget {
     final isError = tone == AttendanceMessageTone.error;
     final background = isError
         ? colorScheme.errorContainer
-        : colorScheme.surfaceContainer;
+        : colorScheme.tertiaryContainer;
     final foreground = isError
         ? colorScheme.onErrorContainer
-        : colorScheme.onSurfaceVariant;
+        : colorScheme.onTertiaryContainer;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

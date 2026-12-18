@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
+import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:e_presensimobile/features/notifications/widgets/notification_header_button.dart';
 import 'package:e_presensimobile/features/profile/widgets/profile_identity_card.dart';
@@ -8,6 +9,7 @@ import 'package:e_presensimobile/features/profile/widgets/profile_info_section.d
 import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:e_presensimobile/shared/widgets/adaptive_dialog.dart';
 import 'package:e_presensimobile/shared/widgets/app_page_header.dart';
+import 'package:e_presensimobile/shared/widgets/button_loading_indicator.dart';
 import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 
@@ -99,10 +101,9 @@ class _ProfilePageState extends State<ProfilePage> {
         const AppPageHeader(
           key: ValueKey('profile-header'),
           title: 'Profil',
-          centerTitle: true,
           actions: [
             Padding(
-              padding: EdgeInsetsDirectional.only(end: AppSpacing.sm),
+              padding: EdgeInsetsDirectional.only(end: AppSpacing.lg),
               child: NotificationHeaderButton(),
             ),
           ],
@@ -116,9 +117,10 @@ class _ProfilePageState extends State<ProfilePage> {
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   gutter,
-                  AppSpacing.lg,
+                  AppSpacing.sm,
                   gutter,
-                  AppSpacing.xxl,
+                  // Clears the floating navigation bar.
+                  AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
                 ),
                 child: StaggeredEntranceList(
                   spacingAfter: const [AppSpacing.section, AppSpacing.section],
@@ -176,13 +178,14 @@ class _LogoutButton extends StatelessWidget {
       child: FilledButton(
         key: buttonKey,
         onPressed: onPressed,
+        style: isLoggingOut ? AppTheme.loadingButtonStyle : null,
         child: isLoggingOut
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const SizedBox.square(
                     dimension: AppSizes.iconMd,
-                    child: CircularProgressIndicator.adaptive(strokeWidth: 2),
+                    child: ButtonLoadingIndicator(),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Flexible(child: text),

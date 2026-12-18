@@ -1,4 +1,5 @@
 import 'package:e_presensimobile/app/theme/app_colors.dart';
+import 'package:e_presensimobile/shared/widgets/app_backdrop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -20,7 +21,7 @@ class AppPageHeader extends StatelessWidget {
     this.leading,
     this.leadingWidth,
     this.actions = const [],
-    this.toolbarHeight = 56,
+    this.toolbarHeight = 64,
     this.centerTitle = false,
   });
 
@@ -34,10 +35,11 @@ class AppPageHeader extends StatelessWidget {
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: AppColors.transparent,
-      backgroundColor: AppColors.primaryRed,
-      foregroundColor: AppColors.whitePrimary,
-      systemOverlayStyle: SystemUiOverlayStyle.light.copyWith(
-        statusBarColor: AppColors.primaryRed,
+      backgroundColor: AppColors.transparent,
+      foregroundColor: AppColors.ink,
+      flexibleSpace: const AppBackdropBar(),
+      systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: AppColors.transparent,
       ),
       centerTitle: centerTitle,
       toolbarHeight: toolbarHeight,
@@ -52,16 +54,14 @@ class AppPageHeader extends StatelessWidget {
               eyebrow!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.whitePrimary,
-              ),
+              style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
             ),
           Text(
             title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: textTheme.titleLarge?.copyWith(
-              color: AppColors.whitePrimary,
+            style: textTheme.headlineMedium?.copyWith(
+              color: AppColors.ink,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -70,9 +70,7 @@ class AppPageHeader extends StatelessWidget {
               subtitle!,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: AppColors.whitePrimary,
-              ),
+              style: textTheme.bodySmall?.copyWith(color: AppColors.textMuted),
             ),
         ],
       ),

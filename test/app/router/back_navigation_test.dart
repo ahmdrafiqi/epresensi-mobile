@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
 import 'package:e_presensimobile/app/router/app_page_route.dart';
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pekerja.dart';
@@ -5,6 +6,7 @@ import 'package:e_presensimobile/features/notifications/views/notifications_page
 import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -30,10 +32,12 @@ Future<void> _openNotifications(WidgetTester tester) async {
   expect(find.byType(NotificationsPage), findsOneWidget);
 }
 
-int? _selectedTab(WidgetTester tester) =>
-    tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+int? _selectedTab(WidgetTester tester) => tester
+    .widget<DashboardNavigationBar>(find.byType(DashboardNavigationBar))
+    .selectedIndex;
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   testWidgets('Android system back pops a pushed page', (tester) async {
@@ -85,7 +89,7 @@ void main() {
     await _pumpDashboard(tester, TargetPlatform.android);
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(DashboardNavigationBar),
         matching: find.text('Riwayat'),
       ),
     );
@@ -111,7 +115,7 @@ void main() {
     await _pumpDashboard(tester, TargetPlatform.android);
     await tester.tap(
       find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byType(DashboardNavigationBar),
         matching: find.text('Riwayat'),
       ),
     );

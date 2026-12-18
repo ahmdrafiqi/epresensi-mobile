@@ -3,6 +3,7 @@ import 'package:e_presensimobile/features/dashboard/views/dashboard_pekerja.dart
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pengawas.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void _useDashboardTestViewport(WidgetTester tester) {
@@ -13,6 +14,8 @@ void _useDashboardTestViewport(WidgetTester tester) {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
   testWidgets('pekerja dashboard shows empty states instead of sample data', (
     tester,
   ) async {
@@ -35,14 +38,14 @@ void main() {
     expect(find.text('Rasio kehadiran'), findsOneWidget);
     expect(find.text('Sisa cuti tahunan'), findsOneWidget);
     expect(find.text('Lembur'), findsOneWidget);
-    expect(find.text('Kosong Sementara'), findsOneWidget);
     expect(find.text('Absensi terakhir'), findsOneWidget);
     await tester.drag(
       find.byType(CustomScrollView).first,
       const Offset(0, -900),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Belum ada aktivitas'), findsOneWidget);
+    // Nothing could be loaded here (no session): an error, not sample rows.
+    expect(find.text('Aktivitas gagal dimuat'), findsOneWidget);
   });
 
   testWidgets('pengawas dashboard does not show hardcoded approval counts', (
@@ -64,7 +67,7 @@ void main() {
 
     expect(find.text('DATA CONTOH'), findsNothing);
     expect(find.text('Siti Aminah'), findsNothing);
-    // Old placeholder blocks are gone; validation is an honest notice.
+    // Old placeholder blocks are gone; validation is a link without counts.
     for (final text in [
       'Ringkasan Karyawan',
       'Menunggu validasi',
@@ -82,7 +85,7 @@ void main() {
       const Offset(0, -900),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Validasi belum tersedia'), findsOneWidget);
+    expect(find.text('Buka validasi'), findsOneWidget);
   });
 
   testWidgets('manager dashboard does not show hardcoded approval records', (
@@ -104,7 +107,7 @@ void main() {
 
     expect(find.text('DATA CONTOH'), findsNothing);
     expect(find.text('Adi Saputra'), findsNothing);
-    // Old placeholder blocks are gone; the team section is an honest notice.
+    // Old placeholder blocks are gone; the team section is a link.
     expect(find.text('Ringkasan Karyawan'), findsNothing);
     expect(find.text('Kehadiran Karyawan'), findsNothing);
     expect(find.text('Approval Cuti'), findsNothing);
@@ -115,7 +118,7 @@ void main() {
       const Offset(0, -900),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Persetujuan belum tersedia'), findsOneWidget);
+    expect(find.text('Buka persetujuan'), findsOneWidget);
     expect(find.text('Tidak ada pengajuan menunggu'), findsNothing);
   });
 }

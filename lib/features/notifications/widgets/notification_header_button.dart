@@ -10,14 +10,19 @@ class NotificationHeaderButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton(
       onPressed: () => Navigator.of(context).push<void>(
-        AppPageRoute<void>(builder: (_) => const NotificationsPage()),
+        AppPageRoute<void>(
+          builder: (_) => const NotificationsPage(
+            loadState: NotificationLoadState.unavailable,
+          ),
+        ),
       ),
       tooltip: 'Notifikasi',
       padding: const EdgeInsets.all(12),
-      icon: const Icon(
-        Icons.notifications_none_outlined,
-        color: AppColors.whitePrimary,
+      style: IconButton.styleFrom(
+        backgroundColor: AppColors.card.withValues(alpha: 0.7),
+        foregroundColor: AppColors.ink,
       ),
+      icon: const Icon(Icons.notifications_none_outlined),
     );
   }
 }

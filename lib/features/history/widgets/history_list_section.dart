@@ -1,56 +1,75 @@
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/dashboard_section_state.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/dashboard_section_header.dart';
+import 'package:e_presensimobile/features/history/models/attendance_history.dart';
 import 'package:flutter/material.dart';
 
-/// "Daftar presensi". Rows are specified in
-/// `design-system/e-presensi/pages/riwayat.md` and will be built with the
-/// history endpoint; until then this shows the empty, loading or error state.
+/// Header of "Daftar presensi" with its loading, empty or error state. The
+/// page shows the rows below it, so that long lists are built lazily.
 class HistoryListSection extends StatelessWidget {
   /// Skeleton rows shown while loading.
   static const skeletonRows = 3;
 
-  final DashboardSectionStatus status;
-  final VoidCallback? onRetry;
+  /// Null while loading or after an error.
+  final List<HistoryDay>? days;
+  final String? errorMessage;
+  final String retryLabel;
+  final VoidCallback onRetry;
 
   const HistoryListSection({
     super.key,
-    this.status = DashboardSectionStatus.empty,
-    this.onRetry,
+    required this.days,
+    required this.errorMessage,
+    required this.retryLabel,
+    required this.onRetry,
   });
 
   @override
   Widget build(BuildContext context) {
+    final error = errorMessage;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const DashboardSectionHeader(title: 'Daftar presensi'),
-        if (status == DashboardSectionStatus.loading)
+        if (error != null)
+          _Message(
+            isError: true,
+            title: 'Riwayat gagal dimuat',
+            message: error,
+            action: TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh_rounded),
+              label: Text(retryLabel),
+            ),
+          )
+        else if (days == null)
           const _LoadingList()
-        else
-          _Message(status: status, onRetry: onRetry),
+        else if (days!.isEmpty)
+          const _Message(
+            title: 'Belum ada riwayat presensi',
+            message: 'Tidak ada catatan pada periode ini.',
+          ),
       ],
     );
   }
 }
 
 class _Message extends StatelessWidget {
-  final DashboardSectionStatus status;
-  final VoidCallback? onRetry;
+  final bool isError;
+  final String title;
+  final String message;
+  final Widget? action;
 
-  const _Message({required this.status, this.onRetry});
+  const _Message({
+    this.isError = false,
+    required this.title,
+    required this.message,
+    this.action,
+  });
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
-    final isError = status == DashboardSectionStatus.error;
-    final (title, message) = isError
-        ? ('Riwayat gagal dimuat', 'Periksa koneksi, lalu coba lagi.')
-        : (
-            'Belum ada riwayat presensi',
-            'Riwayat presensi akan muncul di sini.',
-          );
 
     return Card(
       semanticContainer: false,
@@ -93,13 +112,9 @@ class _Message extends StatelessWidget {
                 ],
               ),
             ),
-            if (isError && onRetry != null) ...[
+            if (action != null) ...[
               const SizedBox(height: AppSpacing.sm),
-              TextButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Coba lagi'),
-              ),
+              action!,
             ],
           ],
         ),
@@ -108,7 +123,7 @@ class _Message extends StatelessWidget {
   }
 }
 
-/// Static skeleton matching the future row layout (date block + two lines).
+/// Static skeleton standing in for the first rows.
 /// No shimmer: nothing animates, so reduced motion needs no special case.
 class _LoadingList extends StatelessWidget {
   const _LoadingList();

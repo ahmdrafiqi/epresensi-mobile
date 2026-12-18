@@ -1,9 +1,9 @@
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
+import 'package:e_presensimobile/features/approval/widgets/approval_shortcut.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_dashboard_header.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_time_format.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/today_attendance_card.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/manager/team_approval_notice.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/quick_access_section.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
@@ -12,13 +12,14 @@ import 'package:flutter/material.dart';
 /// "Beranda" tab of the manager dashboard.
 ///
 /// Same header, red band and today card as the employee home; then the
-/// team-approval notice (no API yet) and the quick actions. See
+/// link to the team's requests and the quick actions. See
 /// `design-system/e-presensi/pages/dashboard-manager.md`.
 class ManagerHomeView extends StatefulWidget {
   final UserModel user;
   final VoidCallback onOpenAttendance;
   final VoidCallback onOpenRequests;
   final VoidCallback onOpenHistory;
+  final VoidCallback onOpenApprovals;
 
   /// Clock source; injectable for tests.
   final DateTime Function() now;
@@ -29,13 +30,11 @@ class ManagerHomeView extends StatefulWidget {
     required this.onOpenAttendance,
     required this.onOpenRequests,
     required this.onOpenHistory,
+    required this.onOpenApprovals,
     this.now = DateTime.now,
   });
 
   static const roleLabel = 'Manager';
-
-  /// Red band under the header, behind the today card. Not animated.
-  static const headerBandKey = ValueKey('manager-header-band');
 
   @override
   State<ManagerHomeView> createState() => _ManagerHomeViewState();
@@ -87,7 +86,6 @@ class _ManagerHomeViewState extends State<ManagerHomeView> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final user = widget.user;
 
     return CustomScrollView(
@@ -95,70 +93,60 @@ class _ManagerHomeViewState extends State<ManagerHomeView> {
       slivers: [
         EmployeeDashboardAppBar(
           compactTitle: EmployeeProfileHero.displayName(user),
+          photoUrl: user.profilePhoto,
           showCompactTitle: _showCompactTitle,
         ),
         SliverToBoxAdapter(
-          child: ColoredBox(
-            color: colorScheme.primary,
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: EmployeeLayout.maxContentWidth,
-                ),
-                child: EmployeeProfileHero(
-                  user: user,
-                  greeting: EmployeeTimeFormat.greeting(widget.now()),
-                  roleLabel: ManagerHomeView.roleLabel,
-                ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: EmployeeLayout.maxContentWidth,
+              ),
+              child: EmployeeProfileHero(
+                user: user,
+                greeting: EmployeeTimeFormat.greeting(widget.now()),
+                roleLabel: ManagerHomeView.roleLabel,
               ),
             ),
           ),
         ),
         SliverToBoxAdapter(
-          child: Stack(
+          child: StaggeredEntranceList(
             children: [
-              // Static red band behind the today card: only the cards
-              // animate in, so no white gap opens under the header.
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: AppSpacing.massive,
-                child: DecoratedBox(
-                  key: ManagerHomeView.headerBandKey,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primary,
-                    borderRadius: const BorderRadius.vertical(
-                      bottom: Radius.circular(AppRadius.xl),
-                    ),
-                  ),
+              _constrained(
+                context,
+                TodayAttendanceCard(
+                  nopek: widget.user.nopek,
+                  onOpenAttendance: widget.onOpenAttendance,
+                  now: widget.now,
                 ),
               ),
-              StaggeredEntranceList(
-                children: [
-                  _constrained(
-                    context,
-                    TodayAttendanceCard(
-                      onOpenAttendance: widget.onOpenAttendance,
-                      now: widget.now,
-                    ),
-                  ),
-                  _constrained(context, const TeamApprovalNotice()),
-                  _constrained(
-                    context,
-                    QuickAccessSection(
-                      onNavigateToAttendance: widget.onOpenAttendance,
-                      onNavigateToRequests: widget.onOpenRequests,
-                      onNavigateToHistory: widget.onOpenHistory,
-                    ),
-                  ),
-                ],
+              _constrained(
+                context,
+                ApprovalShortcut(
+                  title: 'Persetujuan tim',
+                  buttonLabel: 'Buka persetujuan',
+                  onOpen: widget.onOpenApprovals,
+                ),
+              ),
+              _constrained(
+                context,
+                QuickAccessSection(
+                  onNavigateToAttendance: widget.onOpenAttendance,
+                  onNavigateToRequests: widget.onOpenRequests,
+                  onNavigateToHistory: widget.onOpenHistory,
+                ),
               ),
             ],
           ),
         ),
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.section)),
+        // Clears the floating navigation bar.
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: AppSpacing.section + MediaQuery.paddingOf(context).bottom,
+          ),
+        ),
       ],
     );
   }

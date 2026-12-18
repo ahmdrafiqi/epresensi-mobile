@@ -36,7 +36,6 @@ class DashboardSectionState extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: AppColors.card,
-          border: Border.all(color: AppColors.border),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -48,30 +47,28 @@ class DashboardSectionState extends StatelessWidget {
                 height: 24,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: AppColors.primaryRed,
+                  color: AppColors.primary,
                 ),
               )
             else
               Icon(
                 icon,
                 size: 24,
-                color: isError ? AppColors.primaryRed : AppColors.textSecondary,
+                color: isError ? AppColors.statusError : AppColors.textMuted,
               ),
             const SizedBox(height: 12),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: AppColors.primaryNavy,
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: AppColors.ink, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             Text(
               message,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: AppColors.textSecondary),
+                  ?.copyWith(color: AppColors.textMuted),
             ),
             if (isError && onRetry != null) ...[
               const SizedBox(height: 8),
@@ -80,7 +77,7 @@ class DashboardSectionState extends StatelessWidget {
                 icon: const Icon(Icons.refresh, size: 18),
                 label: const Text('Coba lagi'),
                 style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primaryRed,
+                  foregroundColor: AppColors.ink,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 20,
                     vertical: 12,

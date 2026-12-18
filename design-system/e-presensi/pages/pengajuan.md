@@ -1,7 +1,10 @@
 # Pengajuan (Leave & Permit Request) — page overrides
 
-> **Status: IMPLEMENTED** (form, states and pickers). Items under "Built later" and
-> "Pengajuan saya" are documented only and wait for a request endpoint.
+> **Status: IMPLEMENTED and connected** to `/absensi/approval-requests` (confirm summary, sending,
+> success, error). Differences from the text below: "Izin" also asks for *Jenis izin* (Sakit / Khusus);
+> Lampiran is hidden (`attachmentsEnabled: false`) until the server accepts files; a
+> "Menunggu persetujuan" list sits below the form. The full "Pengajuan saya" list with decided
+> requests still waits for an endpoint.
 > Read with `../MASTER.md`. Rules here override MASTER for this screen only.
 > Code: `lib/features/requests/views/submission_page.dart` and `lib/features/requests/widgets/`,
 > shared `pickDate()` in `lib/shared/widgets/adaptive_date_picker.dart`, Indonesian dates in

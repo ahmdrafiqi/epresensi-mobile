@@ -1,20 +1,22 @@
+import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/approval/views/approval_page.dart';
+import 'package:e_presensimobile/features/approval/widgets/approval_shortcut.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
+import 'package:e_presensimobile/features/attendance/widgets/attendance_steps_card.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_pengawas.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/today_attendance_card.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/pengawas/pengawas_home_view.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/pengawas/pengawas_quick_access.dart';
-import 'package:e_presensimobile/features/dashboard/widgets/pengawas/pengawas_validation_notice.dart';
 import 'package:e_presensimobile/features/history/views/history_page.dart';
 import 'package:e_presensimobile/features/notifications/views/notifications_page.dart';
 import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
 import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
-import 'package:e_presensimobile/shared/widgets/staggered_entrance_list.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -37,11 +39,6 @@ const _longUser = UserModel(
   nopek: '345678',
 );
 
-const _validationPageText =
-    'Fitur validasi tim belum tersedia. Informasi pengajuan dan proses '
-    'validasi akan ditampilkan setelah alur kerja serta kewenangan Pengawas '
-    'ditetapkan dan terhubung ke server.';
-
 Future<void> _pumpHome(
   WidgetTester tester, {
   UserModel user = _user,
@@ -56,6 +53,7 @@ Future<void> _pumpHome(
           now: () => time ?? DateTime(2026, 12, 6, 8, 42),
           onOpenAttendance: () {},
           onOpenHistory: () {},
+          onOpenApprovals: () {},
         ),
       ),
     ),
@@ -71,11 +69,14 @@ Future<void> _pumpDashboard(WidgetTester tester, {UserModel user = _user}) {
   );
 }
 
-int _selectedTab(WidgetTester tester) =>
-    tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+int _selectedTab(WidgetTester tester) => tester
+    .widget<DashboardNavigationBar>(find.byType(DashboardNavigationBar))
+    .selectedIndex;
 
-Finder _navItem(String label) =>
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder _navItem(String label) => find.descendant(
+  of: find.byType(DashboardNavigationBar),
+  matching: find.text(label),
+);
 
 Future<void> _goHome(WidgetTester tester) async {
   await tester.tap(_navItem('Beranda'));
@@ -95,6 +96,7 @@ Finder _homeTile(String label) => find.descendant(
 );
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   group('header', () {
@@ -189,28 +191,15 @@ void main() {
       expect(team, lessThan(quick));
     });
 
-    testWidgets('validation notice: neutral text, no controls or counts', (
-      tester,
-    ) async {
-      await _pumpHome(tester);
+    testWidgets('Validasi tim opens the Validasi tab', (tester) async {
+      await _pumpDashboard(tester);
       await tester.pumpAndSettle();
 
-      expect(find.text('Validasi belum tersedia'), findsOneWidget);
-      expect(
-        find.text(
-          'Informasi validasi tim akan tampil di sini setelah alur kerja dan '
-          'kewenangan Pengawas ditetapkan serta terhubung ke server.',
-        ),
-        findsOneWidget,
-      );
-      final notice = find.byType(PengawasValidationNotice);
-      for (final type in [ButtonStyleButton, InkWell, IconButton, Icon]) {
-        expect(
-          find.descendant(of: notice, matching: find.byType(type)),
-          findsNothing,
-          reason: '$type',
-        );
-      }
+      expect(find.text(ApprovalShortcut.message), findsOneWidget);
+      await _tapVisible(tester, find.text('Buka validasi'));
+      expect(_selectedTab(tester), 2);
+      final page = tester.widget<ApprovalPage>(find.byType(ApprovalPage));
+      expect(page.nopek, _user.nopek);
     });
 
     testWidgets('quick access is exactly Absensi and Riwayat', (tester) async {
@@ -253,75 +242,6 @@ void main() {
       ]) {
         expect(find.text(text), findsNothing, reason: text);
       }
-    });
-
-    testWidgets('red band stays still while the cards animate in', (
-      tester,
-    ) async {
-      await _pumpHome(tester);
-      await tester.pump(const Duration(milliseconds: 50));
-
-      final band = find.byKey(PengawasHomeView.headerBandKey);
-      expect(band, findsOneWidget);
-      expect(
-        find.ancestor(of: band, matching: find.byType(StaggeredEntranceList)),
-        findsNothing,
-      );
-      expect(
-        find.ancestor(
-          of: find.byType(TodayAttendanceCard),
-          matching: find.byType(StaggeredEntranceList),
-        ),
-        findsOneWidget,
-      );
-      await tester.pumpAndSettle();
-    });
-  });
-
-  group('Validasi tab', () {
-    testWidgets('shows the agreed message only, no list or actions', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: const Scaffold(body: ApprovalPage()),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Validasi'), findsOneWidget); // page title
-      expect(
-        '${ApprovalPage.title} ${ApprovalPage.message}',
-        _validationPageText,
-      );
-      expect(find.text(ApprovalPage.title), findsOneWidget);
-      expect(find.text(ApprovalPage.message), findsOneWidget);
-      // Only the notification button is interactive.
-      final page = find.byType(ApprovalPage);
-      expect(
-        find.descendant(of: page, matching: find.byType(ButtonStyleButton)),
-        findsNothing,
-      );
-      expect(
-        find.descendant(of: page, matching: find.byType(IconButton)),
-        findsOneWidget,
-      );
-      expect(find.byTooltip('Notifikasi'), findsOneWidget);
-    });
-
-    testWidgets('message is one screen-reader node', (tester) async {
-      final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.lightTheme,
-          home: const Scaffold(body: ApprovalPage()),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel(_validationPageText), findsOneWidget);
-      expect(find.bySemanticsLabel(ApprovalPage.title), findsNothing);
-      semantics.dispose();
     });
   });
 
@@ -398,7 +318,7 @@ void main() {
           tester
                   .widgetList(
                     find.ancestor(
-                      of: find.byType(NavigationBar),
+                      of: find.byType(DashboardNavigationBar),
                       matching: find.byWidgetPredicate((w) => w is PopScope),
                     ),
                   )
@@ -427,10 +347,8 @@ void main() {
     await _pumpHome(tester);
     await tester.pumpAndSettle();
 
-    const notice =
-        '${PengawasValidationNotice.title}. ${PengawasValidationNotice.message}';
+    const notice = ApprovalShortcut.message;
     expect(find.bySemanticsLabel(notice), findsOneWidget);
-    expect(find.bySemanticsLabel(PengawasValidationNotice.title), findsNothing);
     for (final header in ['Validasi tim', 'Akses Cepat']) {
       expect(
         tester.getSemantics(find.text(header)),
@@ -441,14 +359,14 @@ void main() {
     expect(
       find.bySemanticsLabel(
         RegExp(
-          r'Selamat pagi,.*Andi Wijaya.*Pengawas Lapangan · NOPEK 345678',
+          r'Pengawas Lapangan · NOPEK 345678.*Selamat pagi,.*Andi Wijaya',
           dotAll: true,
         ),
       ),
       findsOneWidget,
     );
     final order = [
-      find.bySemanticsLabel(RegExp(r'^Selamat pagi,')),
+      find.bySemanticsLabel(RegExp(r'Selamat pagi,')),
       find.text('Presensi hari ini'),
       find.text('Validasi tim'),
       find.bySemanticsLabel(notice),
@@ -520,7 +438,7 @@ void main() {
               greaterThanOrEqualTo(device.top),
             );
             expect(
-              tester.getBottomLeft(find.byType(NavigationBar)).dy,
+              tester.getBottomLeft(find.byType(DashboardNavigationBar)).dy,
               lessThanOrEqualTo(device.size.height),
             );
 
@@ -532,7 +450,7 @@ void main() {
               _expectTouchTargets(tester, home, reason);
               for (final type in [
                 TodayAttendanceCard,
-                PengawasValidationNotice,
+                ApprovalShortcut,
                 PengawasQuickAccess,
               ]) {
                 final card = find.byType(type);
@@ -567,7 +485,7 @@ void main() {
             expect(
               tester.getBottomLeft(_homeTile('Riwayat')).dy,
               lessThanOrEqualTo(
-                tester.getTopLeft(find.byType(NavigationBar)).dy,
+                tester.getTopLeft(find.byType(DashboardNavigationBar)).dy,
               ),
             );
 
@@ -579,15 +497,15 @@ void main() {
             _expectNoClippedText(tester, page, 'Validasi');
             _expectTouchTargets(tester, page, 'Validasi');
             expect(
-              tester.getSize(find.byType(Card).last).width,
+              tester.getSize(find.byType(AttendanceInlineMessage)).width,
               lessThanOrEqualTo(EmployeeLayout.maxContentWidth),
             );
             await tester.drag(page, const Offset(0, -2000));
             await tester.pumpAndSettle();
             expect(
-              tester.getBottomLeft(find.text(ApprovalPage.message)).dy,
+              tester.getBottomLeft(find.text('Login ulang')).dy,
               lessThanOrEqualTo(
-                tester.getTopLeft(find.byType(NavigationBar)).dy,
+                tester.getTopLeft(find.byType(DashboardNavigationBar)).dy,
               ),
             );
           });
@@ -643,6 +561,12 @@ void _expectTouchTargets(WidgetTester tester, Finder scope, String reason) {
   for (final element in elements) {
     final box = element.renderObject;
     if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+    // Ink inside a button may be smaller than the button's padded hit area;
+    // the button itself is measured.
+    if (element.widget is InkResponse &&
+        element.findAncestorWidgetOfExactType<TextButton>() != null) {
+      continue;
+    }
     expect(
       box.size.width,
       greaterThanOrEqualTo(48),

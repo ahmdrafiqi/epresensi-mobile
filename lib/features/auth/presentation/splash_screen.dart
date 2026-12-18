@@ -69,7 +69,7 @@ class _SplashScreenState extends State<SplashScreen> {
           children: [
             Image.asset('assets/images/logo_pertamina.png', width: 200),
             const SizedBox(height: 24),
-            const CircularProgressIndicator(color: AppColors.primaryRed),
+            const CircularProgressIndicator(color: AppColors.primary),
           ],
         ),
       ),

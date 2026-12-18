@@ -1,4 +1,6 @@
+import 'package:e_presensimobile/app/router/app_page_route.dart';
 import 'package:e_presensimobile/app/router/app_router.dart';
+import 'package:e_presensimobile/features/approval/views/approval_page.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
 import 'package:e_presensimobile/features/auth/data/auth_service.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
@@ -8,6 +10,7 @@ import 'package:e_presensimobile/features/history/views/history_page.dart';
 import 'package:e_presensimobile/features/profile/presentation/screen/profile_page.dart';
 import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
+import 'package:e_presensimobile/shared/widgets/app_backdrop.dart';
 import 'package:flutter/material.dart';
 
 class DashboardManager extends StatefulWidget {
@@ -24,6 +27,22 @@ class _DashboardManagerState extends State<DashboardManager> {
 
   int _selectedIndex = _homeIndex;
   bool _isLoggingOut = false;
+
+  void _openApprovals() {
+    Navigator.of(context).push(
+      AppPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: AppBackdrop(
+            child: ApprovalPage(
+              title: 'Persetujuan',
+              nopek: widget.user.nopek,
+              showBackButton: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   void _selectTab(int index) => setState(() => _selectedIndex = index);
 
@@ -64,30 +83,35 @@ class _DashboardManagerState extends State<DashboardManager> {
         if (!didPop) setState(() => _selectedIndex = _homeIndex);
       },
       child: Scaffold(
-        body: LazyDashboardTabStack(
-          index: _selectedIndex,
-          cacheKey: (
-            widget.user.id,
-            widget.user.name,
-            widget.user.email,
-            widget.user.role,
-            widget.user.profilePhoto,
-            widget.user.phoneNumber,
-            widget.user.nopek,
-            widget.user.position,
-          ),
-          pageBuilders: [
-            (_) => ManagerHomeView(
-              user: widget.user,
-              onOpenAttendance: () => _selectTab(1),
-              onOpenRequests: () => _selectTab(2),
-              onOpenHistory: () => _selectTab(3),
+        // Content scrolls behind the floating navigation bar.
+        extendBody: true,
+        body: AppBackdrop(
+          child: LazyDashboardTabStack(
+            index: _selectedIndex,
+            cacheKey: (
+              widget.user.id,
+              widget.user.name,
+              widget.user.email,
+              widget.user.role,
+              widget.user.profilePhoto,
+              widget.user.phoneNumber,
+              widget.user.nopek,
+              widget.user.position,
             ),
-            (_) => const AttendancePage(),
-            (_) => const SubmissionPage(),
-            (_) => const HistoryPage(),
-            (_) => ProfilePage(user: widget.user, onLogout: _logout),
-          ],
+            pageBuilders: [
+              (_) => ManagerHomeView(
+                user: widget.user,
+                onOpenAttendance: () => _selectTab(1),
+                onOpenRequests: () => _selectTab(2),
+                onOpenHistory: () => _selectTab(3),
+                onOpenApprovals: _openApprovals,
+              ),
+              (_) => AttendancePage(nopek: widget.user.nopek),
+              (_) => SubmissionPage(nopek: widget.user.nopek),
+              (_) => const HistoryPage(),
+              (_) => ProfilePage(user: widget.user, onLogout: _logout),
+            ],
+          ),
         ),
         bottomNavigationBar: DashboardNavigationBar(
           currentIndex: _selectedIndex,

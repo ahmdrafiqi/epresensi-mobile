@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/features/dashboard/widgets/dashboard_navigation_bar.dart';
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
 import 'package:e_presensimobile/features/dashboard/views/dashboard_manager.dart';
@@ -12,6 +13,7 @@ import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/models/user_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -80,8 +82,9 @@ final _roles = [
   ),
 ];
 
-int _selectedTab(WidgetTester tester) =>
-    tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+int _selectedTab(WidgetTester tester) => tester
+    .widget<DashboardNavigationBar>(find.byType(DashboardNavigationBar))
+    .selectedIndex;
 
 /// Performs the screen reader's activation (double tap) on [finder]'s node.
 Future<void> _screenReaderTap(WidgetTester tester, Finder finder) async {
@@ -98,6 +101,7 @@ Future<void> _screenReaderTap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   testWidgets('QuickActionTile: screen-reader tap calls onTap exactly once', (
@@ -166,7 +170,7 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
+            of: find.byType(DashboardNavigationBar),
             matching: find.text('Beranda'),
           ),
         );
