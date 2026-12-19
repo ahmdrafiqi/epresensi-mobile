@@ -9,8 +9,7 @@ abstract interface class HistoryService {
 }
 
 /// Uses `GET /attendance/history`, specified in docs/KEBUTUHAN_API_BACKEND.md
-/// (D1). It is not on the server yet; until then the history cannot be
-/// loaded. `GET /absensi` holds the same data but is open to admins only.
+/// (D1). `GET /absensi` holds the same data but is open to admins only.
 class ApiHistoryService implements HistoryService {
   final ApiClient _api;
 

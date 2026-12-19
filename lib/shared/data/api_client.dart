@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:e_presensimobile/app/router/app_router.dart';
 import 'package:e_presensimobile/features/auth/data/session_store.dart';
@@ -11,6 +12,9 @@ import 'package:http/http.dart' as http;
 /// is an [ApiException] whose message can be shown to the user.
 class ApiClient {
   static const _timeout = Duration(seconds: 15);
+
+  /// Photos and documents take longer on a slow connection.
+  static const _uploadTimeout = Duration(seconds: 60);
 
   final http.Client? client;
   final SessionStore _sessionStore;
@@ -39,18 +43,54 @@ class ApiClient {
     });
   }
 
+  /// Sends [file] with [fields] as `multipart/form-data`.
+  Future<Object?> postForm(
+    String path, {
+    required Map<String, String> fields,
+    required ApiFile file,
+  }) {
+    return _send(timeout: _uploadTimeout, (headers) async {
+      final request = http.MultipartRequest('POST', _uri(path))
+        ..headers.addAll(headers)
+        ..fields.addAll(fields)
+        ..files.add(await _part(file));
+      final sender = client ?? http.Client();
+      try {
+        return await http.Response.fromStream(await sender.send(request));
+      } finally {
+        if (client == null) sender.close();
+      }
+    });
+  }
+
+  static Future<http.MultipartFile> _part(ApiFile file) async {
+    final ApiFile(:field, :name, :bytes, :path) = file;
+    try {
+      return bytes != null
+          ? http.MultipartFile.fromBytes(field, bytes, filename: name)
+          : await http.MultipartFile.fromPath(field, path!, filename: name);
+    } on Exception {
+      // E.g. the system removed the temporary photo.
+      throw const ApiException(
+        'File tidak dapat dibaca. Pilih atau ambil ulang, lalu coba lagi.',
+        kind: ApiErrorKind.refused,
+      );
+    }
+  }
+
   static Uri _uri(String path) => Uri.parse('${ApiConstants.baseUrl}$path');
 
   Future<Object?> _send(
-    Future<http.Response> Function(Map<String, String> headers) request,
-  ) async {
+    Future<http.Response> Function(Map<String, String> headers) request, {
+    Duration timeout = _timeout,
+  }) async {
     final token = await _readToken();
     final http.Response response;
     try {
       response = await request({
         'Accept': 'application/json',
         'Authorization': 'Bearer $token',
-      }).timeout(_timeout);
+      }).timeout(timeout);
     } on TimeoutException {
       throw const ApiException(
         'Server terlalu lama merespons. Periksa koneksi, lalu coba lagi.',
@@ -65,6 +105,13 @@ class ApiClient {
 
     final status = response.statusCode;
     if (status == 401) throw const ApiException.signedOut();
+    // May come from the web server in front of the API, without JSON.
+    if (status == 413) {
+      throw const ApiException(
+        'Ukuran file terlalu besar untuk server.',
+        kind: ApiErrorKind.refused,
+      );
+    }
 
     Object? payload;
     var isJson = true;
@@ -125,6 +172,21 @@ class ApiClient {
     }
     return null;
   }
+}
+
+/// A file to upload, from memory ([bytes]) or from the device ([path]).
+class ApiFile {
+  final String field;
+  final String name;
+  final Uint8List? bytes;
+  final String? path;
+
+  const ApiFile({
+    required this.field,
+    required this.name,
+    this.bytes,
+    this.path,
+  }) : assert(bytes != null || path != null);
 }
 
 enum ApiErrorKind {

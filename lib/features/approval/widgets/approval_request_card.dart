@@ -1,13 +1,12 @@
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
-import 'package:e_presensimobile/app/theme/app_status_colors.dart';
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/approval/models/approval_request.dart';
 import 'package:e_presensimobile/features/attendance/widgets/attendance_steps_card.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
-import 'package:e_presensimobile/features/requests/widgets/pending_requests_section.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_form_parts.dart';
+import 'package:e_presensimobile/features/requests/widgets/request_status_pill.dart';
+import 'package:e_presensimobile/shared/formatting/indonesian_date.dart';
 import 'package:e_presensimobile/shared/widgets/button_loading_indicator.dart';
-import 'package:e_presensimobile/shared/widgets/status_pill.dart';
 import 'package:flutter/material.dart';
 
 /// One request with its status and, while it waits, the two decisions.
@@ -68,12 +67,12 @@ class ApprovalRequestCard extends StatelessWidget {
                       ),
                     ),
                   const SizedBox(height: AppSpacing.sm),
-                  _StatusPill(status: item.status),
+                  RequestStatusPill(status: item.status),
                   const SizedBox(height: AppSpacing.md),
                   Text(request.type, style: theme.textTheme.labelLarge),
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
-                    PendingRequestsSection.dateRange(request.from, request.to),
+                    IndonesianDate.range(request.from, request.to),
                     style: muted,
                   ),
                   if (request.reason.isNotEmpty) ...[
@@ -165,42 +164,6 @@ class ApprovalRequestCard extends StatelessWidget {
         const SizedBox(width: AppSpacing.md),
         Expanded(child: approve),
       ],
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  final ApprovalStatus status;
-
-  const _StatusPill({required this.status});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = AppStatusColors.of(context);
-    final (icon, background, foreground) = switch (status) {
-      ApprovalStatus.pending => (
-        Icons.schedule_rounded,
-        colors.warningContainer,
-        colors.onWarningContainer,
-      ),
-      ApprovalStatus.approved => (
-        Icons.check_circle_outline_rounded,
-        colors.successContainer,
-        colors.onSuccessContainer,
-      ),
-      ApprovalStatus.rejected => (
-        Icons.cancel_outlined,
-        theme.colorScheme.errorContainer,
-        theme.colorScheme.onErrorContainer,
-      ),
-    };
-
-    return StatusPill(
-      icon: icon,
-      label: status.label,
-      background: background,
-      foreground: foreground,
     );
   }
 }

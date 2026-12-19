@@ -1,4 +1,5 @@
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
+import 'package:e_presensimobile/features/dashboard/data/dashboard_summary_service.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/attendance_summary.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_dashboard_header.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
@@ -21,6 +22,9 @@ class EmployeeHomeView extends StatefulWidget {
   /// Source of "Aktivitas Terbaru"; injectable for tests.
   final HistoryService? historyService;
 
+  /// Source of "Ringkasan Kehadiran"; injectable for tests.
+  final DashboardSummaryService? summaryService;
+
   /// Clock source; injectable for tests.
   final DateTime Function() now;
 
@@ -31,6 +35,7 @@ class EmployeeHomeView extends StatefulWidget {
     required this.onOpenRequests,
     required this.onOpenHistory,
     this.historyService,
+    this.summaryService,
     this.now = DateTime.now,
   });
 
@@ -121,7 +126,10 @@ class _EmployeeHomeViewState extends State<EmployeeHomeView> {
                   now: widget.now,
                 ),
               ),
-              _constrained(context, const AttendanceSummary()),
+              _constrained(
+                context,
+                AttendanceSummary(service: widget.summaryService),
+              ),
               _constrained(
                 context,
                 QuickAccessSection(

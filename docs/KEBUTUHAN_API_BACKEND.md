@@ -46,14 +46,14 @@ Tiga role yang dikenali aplikasi: `pekerja`, `manager`, `pengawas`. Role lama `k
 
 ## 2. Kondisi integrasi saat ini
 
+> **Pembaruan 20 Desember 2026.** C1–C3, D1, E1, F1–F3, dan lampiran sudah dibuat di backend, di branch `fitur/api-mobile`, dan aplikasi sudah memakainya. Semuanya baru berjalan setelah branch itu dipasang di server (`php artisan migrate`, batas upload PHP di atas 5 MB). **Pasang backend dulu, baru rilis aplikasi.** Catatan "belum ada di server" di bagian lain dokumen ini ditulis sebelum branch tersebut dibuat.
+
 - **Base URL (development):** `https://api.sinergi.ftseisiak.com/api`. Bisa diganti saat build dengan `--dart-define=API_BASE_URL=...`. Build rilis wajib HTTPS (`lib/app/router/app_router.dart`).
-- **Endpoint yang sudah dipanggil Flutter:** `POST /login`, `GET /me`, `POST /logout` (`auth_service.dart`); `GET /attendance/today` dan `GET /attendance/history` (**keduanya belum ada di server**), `POST /clockin`, `POST /clockout` (`attendance_service.dart`); `GET` dan `POST /absensi/approval-requests` (`leave_request_service.dart`); `GET /absensi/history`, `POST /absensi/approve/{id}`, `POST /absensi/reject/{id}` (`approval_service.dart`).
+- **Endpoint yang sudah dipanggil Flutter:** `POST /login`, `GET /me`, `POST /logout` (`auth_service.dart`); `GET /attendance/today`, `POST /attendance/check-in`, `POST /attendance/check-out` (`attendance_service.dart`); `GET /attendance/history` (`history_service.dart`); `GET /dashboard/summary` (`dashboard_summary_service.dart`); `GET /leave-requests` dan `POST /absensi/approval-requests` (`leave_request_service.dart`); `GET /absensi/history`, `POST /absensi/approve/{id}`, `POST /absensi/reject/{id}` (`approval_service.dart`).
 - **Belum terhubung ke server:**
-  - Halaman **Presensi**: jam masuk dan pulang sudah dikirim, tetapi **foto dan lokasi belum**, karena `clockin`/`clockout` belum menerimanya (lihat bagian C).
-  - Halaman **Pengajuan**: sudah terhubung, tetapi **lampiran belum** karena server belum menerimanya (lihat bagian F).
-  - Halaman **Riwayat** sudah memanggil `GET /attendance/history` (**belum ada di server**, lihat D1).
-  - **Presensi hari ini** (ketiga dashboard) dan **Aktivitas Terbaru** sudah memanggil C1 dan D1, dan terisi begitu keduanya tersedia.
-  - **Ringkasan Kehadiran** dan **Notifikasi**: menampilkan "belum tersedia". Tidak ada data contoh.
+  - **Notifikasi**: menampilkan "belum tersedia". Tidak ada data contoh.
+  - **Lembur** dan **rasio kehadiran** di Ringkasan Kehadiran: tampil "—" karena servernya belum mengirim nilainya.
+  - **Lupa password dengan OTP** (A4).
 - **Catatan:** saat analisis ini, `POST /login` di server development mengembalikan HTTP 500 (juga untuk body kosong). Seharusnya body kosong menghasilkan 422. Mohon dicek.
 
 ---
@@ -428,23 +428,9 @@ Halaman Profil (`lib/features/profile/presentation/screen/profile_page.dart`) me
 
 ### C. Presensi
 
-> **Yang dipakai aplikasi sekarang.** C2 dan C3 di bawah belum ada di server, jadi aplikasi memakai endpoint absen yang sudah tersedia:
+> **Yang dipakai aplikasi sekarang:** C1, C2, dan C3 di bawah (branch backend `fitur/api-mobile`). Foto, lokasi, dan waktu pengambilannya dikirim dalam satu permintaan; jam resmi dan pegawai diambil server dari jam server dan token.
 >
-> | Kebutuhan | Endpoint | Isi |
-> |---|---|---|
-> | Status hari ini | `GET /attendance/today` (C1) | **Belum ada di server.** Aplikasi sudah siap memakainya; begitu endpoint ini ada, absen langsung berjalan. |
-> | Absen masuk | `POST /clockin` | `nip`, `absent_date`, `absent_time` (WIB), `device_id: "E-Presensi Mobile"` |
-> | Absen pulang | `POST /clockout` | sama |
->
-> Yang perlu diperbaiki di backend:
->
-> 0. **PALING MENDESAK: sediakan status presensi untuk pekerja.** `GET /absensi` hanya untuk admin, jadi pekerja mendapat 403 "Akses ditolak. Role Anda tidak memiliki izin." dan presensi di aplikasi berhenti di situ. Jangan membuka `GET /absensi` untuk semua role, karena isinya data seluruh karyawan. Tambahkan `GET /attendance/today` (contoh kode di C1).
-> 1. **Ambil pegawai dari token** di `clockin` dan `clockout`. Login sudah wajib, tetapi `nip` masih diambil dari kiriman, jadi pengguna bisa absen atas nama orang lain.
-> 2. **Pakai jam server.** Sekarang jamnya dikirim dari HP dan bisa diubah pengguna.
-> 3. **Jangan ubah `clockin` kedua menjadi absen pulang** untuk permintaan dari aplikasi. Kembalikan 409. Aplikasi sudah mencegahnya dengan mengecek status dulu.
-> 4. **Terima foto, koordinat, akurasi, dan `is_mocked`** (lihat C2).
-> 5. **Sediakan riwayat presensi milik sendiri** untuk pekerja (lihat D).
-> 6. **Kirim `nopek` (string)** di `/login` dan `/me`. Tanpa itu presensi tidak bisa dikirim.
+> `clockin`/`clockout` yang lama tidak dipakai aplikasi lagi. Tutup untuk pekerja setelah semua pengguna memakai versi aplikasi yang baru, karena keduanya menerima presensi tanpa foto.
 
 Alur di aplikasi (`attendance_page.dart`, `attendance_capture_service.dart`):
 
@@ -645,7 +631,7 @@ Karena rentangnya sudah dihitung di aplikasi, API cukup menerima `start_date` da
 
 #### D1. Riwayat presensi saya
 
-> **Aplikasi sudah memanggil alamat ini, tetapi alamatnya belum ada di server.** Sampai dibuat, halaman Riwayat menampilkan "Layanan ini belum tersedia di server." `GET /absensi` tidak bisa dipakai karena khusus admin dan berisi data semua karyawan.
+> **Sudah dibuat di branch backend `fitur/api-mobile`.** Sampai branch itu dipasang, halaman Riwayat menampilkan "Layanan ini belum tersedia di server." `GET /absensi` tidak bisa dipakai karena khusus admin dan berisi data semua karyawan.
 
 - **Tujuan:** mengisi "Ringkasan" dan "Daftar presensi" di halaman Riwayat dengan satu permintaan (`lib/features/history/data/history_service.dart`). Dipakai juga oleh "Aktivitas Terbaru" (E2).
 - **Method / endpoint:** `GET /api/attendance/history?start_date=2026-12-07&end_date=2026-12-13`

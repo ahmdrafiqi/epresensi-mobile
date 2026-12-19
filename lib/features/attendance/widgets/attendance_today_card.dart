@@ -287,8 +287,8 @@ class _SentDataNotice extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
-              'Yang dikirim ke server hanya jam presensi dari perangkat. Foto '
-              'dan lokasi diperiksa di perangkat dan belum dikirim.',
+              'Foto dan lokasi Anda dikirim ke server saat presensi '
+              'dikonfirmasi. Jam presensi memakai jam server.',
               style: theme.textTheme.bodySmall?.copyWith(color: color),
             ),
           ),

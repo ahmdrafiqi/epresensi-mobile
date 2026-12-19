@@ -40,8 +40,9 @@ const _sendErrorText =
 
 /// In-memory server for one employee.
 class _FakeService implements LeaveRequestService {
-  final pending = <LeaveRequest>[];
+  final mine = <SubmittedRequest>[];
   final sent = <LeaveRequest>[];
+  final attachments = <ApiFile?>[];
   ApiException? loadFailure;
   ApiException? sendFailure;
   bool savesBeforeFailing = false;
@@ -50,16 +51,22 @@ class _FakeService implements LeaveRequestService {
   _FakeService({this.sendFailure, this.loadFailure});
 
   @override
-  Future<List<LeaveRequest>> getPending() async {
+  Future<List<SubmittedRequest>> getMine() async {
     if (loadFailure case final failure?) throw failure;
-    return [...pending];
+    return [...mine];
   }
 
   @override
-  Future<void> submit(LeaveRequest request) async {
+  Future<void> submit(LeaveRequest request, {ApiFile? attachment}) async {
     sent.add(request);
+    attachments.add(attachment);
     await gate?.future;
-    if (sendFailure == null || savesBeforeFailing) pending.add(request);
+    if (sendFailure == null || savesBeforeFailing) {
+      mine.insert(
+        0,
+        SubmittedRequest(request: request, status: ApprovalStatus.pending),
+      );
+    }
     if (sendFailure case final failure?) throw failure;
   }
 }
@@ -68,7 +75,8 @@ class _FakeService implements LeaveRequestService {
 Future<void> _send(WidgetTester tester) async {
   await _tap(tester, find.text('Kirim pengajuan'));
   expect(find.text('Kirim pengajuan?'), findsOneWidget);
-  await tester.tap(find.text('Kirim'));
+  // The actions scroll when a tiny screen meets large text.
+  await _tap(tester, find.text('Kirim'));
   await tester.pumpAndSettle();
 }
 
@@ -78,7 +86,6 @@ Future<void> _pump(
   SubmissionAttachmentPicker? pickAttachment,
   DateTime Function() now = _today,
   LeaveRequestService? service,
-  bool attachmentsEnabled = true,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -88,7 +95,6 @@ Future<void> _pump(
           pickAttachment: pickAttachment,
           now: now,
           service: service ?? _FakeService(sendFailure: _serverError),
-          attachmentsEnabled: attachmentsEnabled,
         ),
       ),
     ),
@@ -555,7 +561,7 @@ void main() {
     ) async {
       final service = _FakeService();
       await _pump(tester, service: service);
-      expect(find.text('Tidak ada pengajuan yang menunggu.'), findsOneWidget);
+      expect(find.text('Belum ada pengajuan.'), findsOneWidget);
       await _fillValidForm(tester);
       await _send(tester);
 
@@ -655,7 +661,7 @@ void main() {
         tester.getTopLeft(find.text('Akses ditolak (test).')).dy,
         lessThan(tester.getTopLeft(find.text('Cuti')).dy),
       );
-      expect(find.text('Menunggu persetujuan'), findsNothing);
+      expect(find.text('Pengajuan saya'), findsNothing);
     });
 
     testWidgets('waiting list can be reloaded after an error', (tester) async {
@@ -664,7 +670,7 @@ void main() {
       expect(find.text(_serverError.message), findsOneWidget);
       service.loadFailure = null;
       await _tap(tester, find.text('Coba lagi'));
-      expect(find.text('Tidak ada pengajuan yang menunggu.'), findsOneWidget);
+      expect(find.text('Belum ada pengajuan.'), findsOneWidget);
     });
 
     testWidgets('expired session offers to sign in again', (tester) async {
@@ -676,11 +682,88 @@ void main() {
       expect(find.text('Kirim pengajuan'), findsNothing);
     });
 
-    testWidgets('attachments stay hidden by default', (tester) async {
-      await _pump(tester, attachmentsEnabled: false);
-      expect(const SubmissionPage().attachmentsEnabled, isFalse);
-      expect(find.text('Pilih file'), findsNothing);
-      expect(find.text('Kirim pengajuan'), findsOneWidget);
+    testWidgets('the picked attachment is sent and mentioned in the summary', (
+      tester,
+    ) async {
+      final service = _FakeService();
+      await _pump(tester, service: service, pickAttachment: () async => _png());
+      await _fillValidForm(tester);
+      await _tap(tester, find.text('Pilih file'));
+      await _tap(tester, find.text('Kirim pengajuan'));
+      expect(find.textContaining('(1 hari) dengan lampiran.'), findsOneWidget);
+      await tester.tap(find.text('Kirim'));
+      await tester.pumpAndSettle();
+      expect(service.attachments.single!.name, 'surat-dokter.png');
+      expect(service.attachments.single!.bytes, _pngBytes);
+      expect(find.text('Pilih file'), findsOneWidget);
+    });
+  });
+
+  group('Pengajuan saya', () {
+    SubmittedRequest item(
+      int day, [
+      ApprovalStatus status = ApprovalStatus.pending,
+    ]) => SubmittedRequest(
+      request: LeaveRequest(
+        type: 'Izin Sakit',
+        from: DateTime(2026, 12, day),
+        to: DateTime(2026, 12, day + 1),
+        reason: 'Alasan $day',
+      ),
+      status: status,
+      reviewerName: status == ApprovalStatus.pending ? null : 'Pengawas A',
+      reviewNote: status == ApprovalStatus.rejected ? 'Jadwal penuh' : null,
+      attachmentName: status == ApprovalStatus.rejected ? 'surat.pdf' : null,
+    );
+
+    testWidgets('status, reviewer, note and attachment', (tester) async {
+      final service = _FakeService()
+        ..mine.addAll([
+          item(10),
+          item(12, ApprovalStatus.approved),
+          item(14, ApprovalStatus.rejected),
+        ]);
+      await _pump(tester, service: service);
+      for (final text in [
+        'Menunggu',
+        'Disetujui',
+        'Ditolak',
+        '14 Desember 2026 – 15 Desember 2026',
+        'Catatan: Jadwal penuh',
+        'Lampiran: surat.pdf',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      expect(find.text('Diputuskan oleh Pengawas A'), findsNWidgets(2));
+      expect(find.text('Lihat semua'), findsNothing);
+    });
+
+    testWidgets('five first, the rest on request', (tester) async {
+      final service = _FakeService()
+        ..mine.addAll([for (var day = 10; day < 17; day++) item(day)]);
+      await _pump(tester, service: service);
+      expect(find.text('Menunggu'), findsNWidgets(5));
+      await _tap(tester, find.text('Lihat semua'));
+      expect(find.text('Menunggu'), findsNWidgets(7));
+      await _tap(tester, find.text('Tampilkan lebih sedikit'));
+      expect(find.text('Menunggu'), findsNWidgets(5));
+    });
+
+    testWidgets('fits 320 dp at 3.0x text', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final service = _FakeService()
+        ..mine.addAll([
+          for (var day = 10; day < 17; day++)
+            item(day, ApprovalStatus.rejected),
+        ]);
+      await _pump(tester, service: service);
+      await tester.ensureVisible(find.text('Lihat semua'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 

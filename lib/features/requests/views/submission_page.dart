@@ -8,12 +8,13 @@ import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_la
 import 'package:e_presensimobile/features/notifications/widgets/notification_header_button.dart';
 import 'package:e_presensimobile/features/requests/data/leave_request_service.dart';
 import 'package:e_presensimobile/features/requests/models/leave_request.dart';
-import 'package:e_presensimobile/features/requests/widgets/pending_requests_section.dart';
+import 'package:e_presensimobile/features/requests/widgets/my_requests_section.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_attachment_section.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_date_field.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_form_parts.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_type_selector.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
+import 'package:e_presensimobile/shared/formatting/indonesian_date.dart';
 import 'package:e_presensimobile/shared/widgets/adaptive_date_picker.dart';
 import 'package:e_presensimobile/shared/widgets/adaptive_dialog.dart';
 import 'package:e_presensimobile/shared/widgets/app_page_header.dart';
@@ -27,16 +28,13 @@ import 'package:flutter/services.dart';
 typedef SubmissionAttachmentPicker = Future<PlatformFile?> Function();
 
 /// Pengajuan tab (pekerja and manager): Cuti / Izin request form and the
-/// requests still waiting for approval.
+/// user's own requests with their status.
 /// Spec: `design-system/e-presensi/pages/pengajuan.md`.
 class SubmissionPage extends StatefulWidget {
   /// Employee number of the signed-in user; requests are filed under it.
   final String? nopek;
   final LeaveRequestService? service;
 
-  /// Off until the server accepts files; a file must not look sent when it
-  /// is not.
-  final bool attachmentsEnabled;
   final SubmissionAttachmentPicker? pickAttachment;
 
   /// Device clock for the earliest selectable date; injectable for tests.
@@ -46,7 +44,6 @@ class SubmissionPage extends StatefulWidget {
     super.key,
     this.nopek,
     this.service,
-    this.attachmentsEnabled = false,
     this.pickAttachment,
     this.now = DateTime.now,
   });
@@ -81,8 +78,8 @@ class _SubmissionPageState extends State<SubmissionPage> {
   late final LeaveRequestService _service;
 
   /// Null while loading or after an error.
-  List<LeaveRequest>? _pending;
-  ApiException? _pendingError;
+  List<SubmittedRequest>? _requests;
+  ApiException? _requestsError;
   ApiException? _sendError;
   bool _isSending = false;
 
@@ -97,7 +94,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
   void initState() {
     super.initState();
     _service = widget.service ?? ApiLeaveRequestService(nopek: widget.nopek);
-    _loadPending();
+    _loadRequests();
   }
 
   @override
@@ -299,16 +296,16 @@ class _SubmissionPageState extends State<SubmissionPage> {
     );
   }
 
-  Future<void> _loadPending() async {
-    setState(() => _pendingError = null);
+  Future<void> _loadRequests() async {
+    setState(() => _requestsError = null);
     try {
-      final pending = await _service.getPending();
-      if (mounted) setState(() => _pending = pending);
+      final requests = await _service.getMine();
+      if (mounted) setState(() => _requests = requests);
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
-        _pending = null;
-        _pendingError = error;
+        _requests = null;
+        _requestsError = error;
       });
     }
   }
@@ -336,9 +333,10 @@ class _SubmissionPageState extends State<SubmissionPage> {
       title: 'Kirim pengajuan?',
       message:
           '${request.type}, '
-          '${PendingRequestsSection.dateRange(request.from, request.to)} '
-          '($_durationInDays hari). Pengajuan yang sudah dikirim tidak dapat '
-          'diubah dari aplikasi.',
+          '${IndonesianDate.range(request.from, request.to)} '
+          '($_durationInDays hari)'
+          '${_attachment == null ? '' : ' dengan lampiran'}'
+          '. Setelah dikirim, pengajuan tidak dapat diubah.',
       confirmLabel: 'Kirim',
     );
     if (!confirmed || !mounted) return;
@@ -346,18 +344,18 @@ class _SubmissionPageState extends State<SubmissionPage> {
     setState(() => _isSending = true);
     ApiException? failure;
     try {
-      await _service.submit(request);
+      await _service.submit(request, attachment: _attachmentToSend());
     } on ApiException catch (error) {
       failure = error;
     }
     if (!mounted) return;
-    await _loadPending();
+    await _loadRequests();
     if (!mounted) return;
     // The answer may have been lost after the request was saved.
     final isSaved =
         failure == null ||
         (failure.kind == ApiErrorKind.noAnswer &&
-            (_pending?.contains(request) ?? false));
+            (_requests?.any((item) => item.isWaitingFor(request)) ?? false));
     setState(() {
       _isSending = false;
       _sendError = isSaved ? null : failure;
@@ -373,6 +371,17 @@ class _SubmissionPageState extends State<SubmissionPage> {
           content: Text('Pengajuan terkirim dan menunggu persetujuan.'),
         ),
       );
+  }
+
+  ApiFile? _attachmentToSend() {
+    final file = _attachment;
+    if (file == null) return null;
+    return ApiFile(
+      field: ApiLeaveRequestService.attachmentField,
+      name: file.name,
+      bytes: file.bytes,
+      path: file.bytes == null ? file.path : null,
+    );
   }
 
   /// Scrolls to and focuses the first field with an error.
@@ -405,10 +414,9 @@ class _SubmissionPageState extends State<SubmissionPage> {
     final confirmed = await showAppConfirmDialog(
       context,
       title: 'Kosongkan formulir?',
-      message: widget.attachmentsEnabled
-          ? 'Jenis, tanggal, alasan, dan lampiran yang sudah diisi akan '
-                'dihapus.'
-          : 'Jenis, tanggal, dan alasan yang sudah diisi akan dihapus.',
+      message:
+          'Jenis, tanggal, alasan, dan lampiran yang sudah diisi akan '
+          'dihapus.',
       confirmLabel: 'Kosongkan',
       destructive: true,
     );
@@ -465,30 +473,26 @@ class _SubmissionPageState extends State<SubmissionPage> {
                   child: Form(
                     key: _formKey,
                     child: StaggeredEntranceList(
-                      spacingAfter: List.filled(
-                        widget.attachmentsEnabled ? 5 : 4,
-                        AppSpacing.section,
-                      ),
+                      spacingAfter: List.filled(5, AppSpacing.section),
                       children: [
                         _buildTypeField(),
                         _buildDateFields(context),
                         _buildReasonField(),
-                        if (widget.attachmentsEnabled)
-                          RequestAttachmentSection(
-                            attachment: _attachment,
-                            errorText: _attachmentError,
-                            onPick: _selectAttachment,
-                            onRemove: _removeAttachment,
-                            onView: _previewAction(_attachment),
-                          ),
+                        RequestAttachmentSection(
+                          attachment: _attachment,
+                          errorText: _attachmentError,
+                          onPick: _selectAttachment,
+                          onRemove: _removeAttachment,
+                          onView: _previewAction(_attachment),
+                        ),
                         _buildActions(context),
                         if (_isRefused)
                           const SizedBox.shrink()
                         else
-                          PendingRequestsSection(
-                            requests: _pending,
-                            error: _pendingError?.message,
-                            onRetry: _loadPending,
+                          MyRequestsSection(
+                            requests: _requests,
+                            error: _requestsError?.message,
+                            onRetry: _loadRequests,
                           ),
                       ],
                     ),
@@ -501,14 +505,14 @@ class _SubmissionPageState extends State<SubmissionPage> {
       ],
     );
     return RefreshIndicator(
-      onRefresh: _loadPending,
+      onRefresh: _loadRequests,
       edgeOffset: MediaQuery.paddingOf(context).top + kToolbarHeight,
       child: content,
     );
   }
 
   /// The server does not accept requests from this account at all.
-  bool get _isRefused => _pendingError?.kind == ApiErrorKind.refused;
+  bool get _isRefused => _requestsError?.kind == ApiErrorKind.refused;
 
   Widget _buildTypeField() {
     return Column(
@@ -516,7 +520,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
       children: [
         if (_isRefused) ...[
           AttendanceInlineMessage(
-            message: _pendingError!.message,
+            message: _requestsError!.message,
             tone: AttendanceMessageTone.error,
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -672,7 +676,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
     final colorScheme = Theme.of(context).colorScheme;
     final sendError = _sendError;
     final signedOut =
-        (sendError ?? _pendingError)?.kind == ApiErrorKind.signedOut;
+        (sendError ?? _requestsError)?.kind == ApiErrorKind.signedOut;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

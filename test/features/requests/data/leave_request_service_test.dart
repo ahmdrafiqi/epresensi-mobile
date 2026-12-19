@@ -8,15 +8,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-Map<String, Object?> _row(String nopek, {String type = 'Izin Sakit'}) => {
+Map<String, Object?> _row({String status = 'menunggu'}) => {
   'id': 1,
-  'employee': 'Nama',
-  'nopek': nopek,
-  'date_from': '2026-12-21',
-  'date_to': '2026-12-22',
-  'type': type,
+  'type': 'izin_sakit',
+  'type_label': 'Izin Sakit',
+  'start_date': '2026-12-21',
+  'end_date': '2026-12-22',
+  'duration_days': 2,
   'reason': 'Demam',
-  'status': 'Pending',
+  'attachment_url': null,
+  'attachment_name': status == 'menunggu' ? null : 'surat.pdf',
+  'status': status,
+  'reviewer_name': status == 'menunggu' ? null : 'Pengawas A',
+  'review_note': status == 'ditolak' ? 'Jadwal penuh' : null,
 };
 
 final _request = LeaveRequest(
@@ -49,7 +53,7 @@ void main() {
           client: MockClient((request) async {
             requests.add(request);
             return request.method == 'GET'
-                ? http.Response(jsonEncode(rows), 200)
+                ? http.Response(jsonEncode({'data': rows}), 200)
                 : http.Response('{"id": 9}', 201);
           }),
         ),
@@ -61,11 +65,43 @@ void main() {
         .having((e) => e.message, 'message', contains(text)),
   );
 
-  test('getPending keeps only the own requests', () async {
-    rows = [_row('01234'), _row('0123'), _row('999')];
-    expect(await service().getPending(), [_request]);
-    expect(requests.single.url.path, endsWith('/absensi/approval-requests'));
+  test('getMine reads waiting and decided requests', () async {
+    rows = [_row(), _row(status: 'disetujui'), _row(status: 'ditolak')];
+    final mine = await service().getMine();
+    expect(requests.single.url.path, endsWith('/leave-requests'));
     expect(requests.single.headers['Authorization'], 'Bearer token-1');
+    expect(mine.map((item) => item.request), [_request, _request, _request]);
+    expect(mine.map((item) => item.status), [
+      ApprovalStatus.pending,
+      ApprovalStatus.approved,
+      ApprovalStatus.rejected,
+    ]);
+    expect(mine.first.reviewerName, isNull);
+    expect(mine.last.reviewerName, 'Pengawas A');
+    expect(mine.last.reviewNote, 'Jadwal penuh');
+    expect(mine.last.attachmentName, 'surat.pdf');
+  });
+
+  test('an unknown status is an error, never shown as waiting', () async {
+    rows = [_row(status: 'lain')];
+    await expectLater(service().getMine(), throwsA(isA<ApiException>()));
+  });
+
+  test('submit with an attachment uploads it with the fields', () async {
+    await service().submit(
+      _request,
+      attachment: ApiFile(
+        field: ApiLeaveRequestService.attachmentField,
+        name: 'surat.pdf',
+        bytes: utf8.encode('isi-surat'),
+      ),
+    );
+    final body = latin1.decode(requests.last.bodyBytes);
+    expect(requests.last.url.path, endsWith('/absensi/approval-requests'));
+    expect(body, contains('name="nopek"\r\n\r\n0123\r\n'));
+    expect(body, contains('name="date_to"\r\n\r\n2026-12-22\r\n'));
+    expect(body, contains('name="attachment"; filename="surat.pdf"'));
+    expect(body, contains('isi-surat'));
   });
 
   test('submit sends the fields the server validates', () async {
@@ -81,7 +117,7 @@ void main() {
   });
 
   test('the same request is not sent twice', () async {
-    rows = [_row('0123')];
+    rows = [_row()];
     await expectLater(
       service().submit(_request),
       refused('sudah menunggu persetujuan'),
@@ -89,8 +125,14 @@ void main() {
     expect(requests.map((r) => r.method), ['GET']);
   });
 
+  test('a rejected request may be sent again', () async {
+    rows = [_row(status: 'ditolak')];
+    await service().submit(_request);
+    expect(requests.last.method, 'POST');
+  });
+
   test('nothing is sent without NOPEK', () async {
-    await expectLater(service(nopek: null).getPending(), refused('NOPEK'));
+    await expectLater(service(nopek: null).getMine(), refused('NOPEK'));
     expect(requests, isEmpty);
   });
 }

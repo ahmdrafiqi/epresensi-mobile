@@ -118,12 +118,12 @@ void main() {
     expect(taps, ['attendance']);
   });
 
-  testWidgets('summary shows placeholders, not numbers', (tester) async {
+  testWidgets('summary that cannot be loaded shows no numbers', (tester) async {
     await _pumpHome(tester);
     await tester.pumpAndSettle();
 
     expect(find.text('Ringkasan Kehadiran'), findsOneWidget);
-    expect(find.text('Data ringkasan belum tersedia.'), findsOneWidget);
+    expect(find.textContaining('Ringkasan gagal dimuat.'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(4));
     expect(find.text('Lembur'), findsOneWidget);
     expect(find.text('Rasio kehadiran'), findsOneWidget);

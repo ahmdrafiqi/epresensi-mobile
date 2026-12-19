@@ -102,6 +102,9 @@ class DeviceAttendanceCaptureService implements AttendanceCaptureService {
         source: ImageSource.camera,
         preferredCameraDevice: CameraDevice.front,
         imageQuality: 85,
+        // Sharp enough for a face, and far below the 5 MB upload limit.
+        maxWidth: 1600,
+        maxHeight: 1600,
       );
       return image?.path;
     } on PlatformException catch (error) {

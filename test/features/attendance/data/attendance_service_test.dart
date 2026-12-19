@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:e_presensimobile/app/router/app_router.dart';
 import 'package:e_presensimobile/features/attendance/data/attendance_service.dart';
+import 'package:e_presensimobile/features/attendance/models/attendance_capture.dart';
 import 'package:e_presensimobile/features/auth/data/session_store.dart';
 import 'package:e_presensimobile/features/auth/models/auth_session.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
@@ -44,15 +46,31 @@ DateTime _wib(int day, int hour, int minute, [int second = 0]) =>
 void main() {
   final requests = <http.Request>[];
   late FutureOr<http.Response> Function(http.Request request) reply;
-  setUp(requests.clear);
+  late File photo;
+  late AttendanceEvidence evidence;
+
+  setUp(() {
+    requests.clear();
+    final folder = Directory.systemTemp.createTempSync('presensi_test');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    photo = File('${folder.path}/foto.jpg')..writeAsStringSync('isi-foto');
+    evidence = AttendanceEvidence(
+      photoPath: photo.path,
+      photoTakenAt: _wib(19, 7, 59, 30),
+      location: AttendanceLocation(
+        latitude: -6.2,
+        longitude: 106.8,
+        accuracyMeters: 8,
+        recordedAt: _wib(19, 7, 59),
+      ),
+    );
+  });
 
   ApiAttendanceService service({
     String? nopek = '0123',
-    DateTime? now,
     bool signedIn = true,
   }) => ApiAttendanceService(
     nopek: nopek,
-    now: () => now ?? _wib(19, 8, 0),
     api: ApiClient(
       sessionStore: _Store(signedIn: signedIn),
       client: MockClient((request) async {
@@ -94,55 +112,69 @@ void main() {
     expect((await service().getToday()).checkIn!.toUtc(), _wib(19, 7, 42, 10));
   });
 
-  test('checkIn sends the server fields and reads the record', () async {
-    reply = (request) => request.method == 'GET'
-        ? status(null)
-        : json({
-            'message': 'Clock-in berhasil!',
-            'data': {'clock_in_time': '2026-12-19T00:59:30.000000Z'},
-          }, 201);
-    final today = await service(now: _wib(19, 7, 59, 30)).checkIn();
+  for (final (name, path, send) in [
+    ('checkIn', '/attendance/check-in', (ApiAttendanceService s) => s.checkIn),
+    ('checkOut', '/attendance/check-out', (s) => s.checkOut),
+  ]) {
+    test('$name uploads the photo and location in one request', () async {
+      reply = (_) =>
+          status('2026-12-19T07:59:31+07:00', '2026-12-19T16:00:00+07:00');
+      final today = await send(service())(evidence);
 
-    expect(requests.last.url.path, endsWith('/clockin'));
-    expect(jsonDecode(requests.last.body), {
-      'nip': '0123',
-      'absent_date': '2026-12-19',
-      'absent_time': '07:59:30',
-      'device_id': 'E-Presensi Mobile',
+      final request = requests.single;
+      expect(request.method, 'POST');
+      expect(request.url.path, endsWith(path));
+      expect(request.headers['Authorization'], 'Bearer token-1');
+      expect(
+        request.headers['content-type'],
+        startsWith('multipart/form-data; boundary='),
+      );
+      final body = latin1.decode(request.bodyBytes);
+      for (final (field, value) in [
+        ('latitude', '-6.2'),
+        ('longitude', '106.8'),
+        ('accuracy', '8.0'),
+        ('location_recorded_at', '2026-12-19T00:59:00.000Z'),
+        ('is_mocked', '0'),
+        ('photo_taken_at', '2026-12-19T00:59:30.000Z'),
+      ]) {
+        expect(body, contains('name="$field"\r\n\r\n$value\r\n'));
+      }
+      expect(body, contains('name="photo"; filename="presensi.jpg"'));
+      expect(body, contains('isi-foto'));
+      // The server's own time, not the time of the photo.
+      expect(today.checkIn!.toUtc(), _wib(19, 7, 59, 31));
+      expect(today.checkOut!.toUtc(), _wib(19, 16, 0));
     });
-    expect(today.checkIn!.toUtc(), _wib(19, 7, 59, 30));
-    expect(today.checkOut, isNull);
-  });
+  }
 
-  test('checkIn is never sent twice: the server would check out', () async {
-    reply = (_) => status('2026-12-19T07:00:00+07:00');
-    final today = await service().checkIn();
-    expect(requests.map((r) => r.method), ['GET']);
-    expect(today.checkIn!.toUtc(), _wib(19, 7, 0));
-    expect(today.checkOut, isNull);
-  });
-
-  test('checkOut posts to clockout', () async {
-    reply = (_) => json({
-      'data': {
-        'clock_in_time': '2026-12-19T00:00:00.000000Z',
-        'clock_out_time': '2026-12-19T09:00:00.000000Z',
-      },
-    });
-    final today = await service(now: _wib(19, 16, 0)).checkOut();
-    expect(requests.single.url.path, endsWith('/clockout'));
-    expect(today.checkOut!.toUtc(), _wib(19, 16, 0));
+  test('a photo that is gone or too large is refused with a reason', () async {
+    reply = (_) => http.Response('<html>413</html>', 413);
+    await expectLater(
+      service().checkIn(evidence),
+      fails(ApiErrorKind.refused, 'Ukuran file terlalu besar untuk server.'),
+    );
+    requests.clear();
+    photo.deleteSync();
+    await expectLater(
+      service().checkIn(evidence),
+      fails(
+        ApiErrorKind.refused,
+        'File tidak dapat dibaca. Pilih atau ambil ulang, lalu coba lagi.',
+      ),
+    );
+    expect(requests, isEmpty);
   });
 
   test('errors are split into refused, no answer and signed out', () async {
-    reply = (_) => json({'message': 'Tidak ada data masuk yang aktif.'}, 404);
+    reply = (_) => json({'message': 'Tidak ada data masuk yang aktif.'}, 409);
     await expectLater(
-      service().checkOut(),
+      service().checkOut(evidence),
       fails(ApiErrorKind.refused, 'Tidak ada data masuk yang aktif.'),
     );
     reply = (_) => json({'message': 'x', 'detail': 'SQLSTATE'}, 500);
     await expectLater(
-      service().checkOut(),
+      service().checkOut(evidence),
       fails(
         ApiErrorKind.noAnswer,
         'Server sedang bermasalah. Coba lagi nanti.',

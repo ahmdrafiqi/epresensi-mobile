@@ -13,7 +13,7 @@
 | Pull-to-refresh, reload when the tab is opened again | **Built** |
 | Detail sheet | **Not built**: the API has no further details |
 
-Data: `GET /attendance/history` (docs/KEBUTUHAN_API_BACKEND.md, D1). It is not on the server yet, so the screen shows the error state with the server message.
+Data: `GET /attendance/history` (docs/KEBUTUHAN_API_BACKEND.md, D1). Until the backend branch `fitur/api-mobile` is deployed, the screen shows the error state with the server message.
 
 Never show sample rows, invented counts, percentages or charts. A failed load is an error, never an empty state.
 

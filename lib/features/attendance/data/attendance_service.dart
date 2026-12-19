@@ -1,3 +1,4 @@
+import 'package:e_presensimobile/features/attendance/models/attendance_capture.dart';
 import 'package:e_presensimobile/features/attendance/models/attendance_today.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:e_presensimobile/shared/data/server_time.dart';
@@ -6,99 +7,85 @@ import 'package:e_presensimobile/shared/data/server_time.dart';
 abstract interface class AttendanceService {
   Future<AttendanceToday> getToday();
 
-  Future<AttendanceToday> checkIn();
+  Future<AttendanceToday> checkIn(AttendanceEvidence evidence);
 
-  Future<AttendanceToday> checkOut();
+  Future<AttendanceToday> checkOut(AttendanceEvidence evidence);
 }
 
-/// Uses `GET /attendance/today`, `POST /clockin` and `POST /clockout`.
+/// Uses `GET /attendance/today`, `POST /attendance/check-in` and
+/// `POST /attendance/check-out`, see docs/KEBUTUHAN_API_BACKEND.md (C).
 ///
-/// `attendance/today` is specified in docs/KEBUTUHAN_API_BACKEND.md (C1) and
-/// not on the server yet; until then the status cannot be loaded.
-///
-/// Clock-in and clock-out store only the employee number and the time, so
-/// photo and location are not sent. Beware: the server records a second
-/// `/clockin` on the same day as a check-out, so [checkIn] looks for an
-/// existing record first.
+/// The server takes the employee from the token and the time from its own
+/// clock. It refuses a second check-in or check-out.
 class ApiAttendanceService implements AttendanceService {
-  /// The server stores and reads times as WIB, without a time zone.
-  static const _serverOffset = Duration(hours: 7);
-
   final String? nopek;
   final ApiClient _api;
-  final DateTime Function() now;
 
-  ApiAttendanceService({
-    required this.nopek,
-    ApiClient? api,
-    this.now = DateTime.now,
-  }) : _api = api ?? ApiClient();
+  ApiAttendanceService({required this.nopek, ApiClient? api})
+    : _api = api ?? ApiClient();
 
-  String get _employeeNumber {
-    final value = nopek;
-    if (value == null || value.isEmpty) {
-      throw const ApiException(
-        'Akun ini belum memiliki NOPEK, jadi presensi tidak dapat dikirim. '
-        'Hubungi administrator.',
-        kind: ApiErrorKind.refused,
-      );
-    }
-    return value;
+  void _requireEmployeeNumber() {
+    if (nopek?.isNotEmpty ?? false) return;
+    throw const ApiException(
+      'Akun ini belum memiliki NOPEK, jadi presensi tidak dapat dikirim. '
+      'Hubungi administrator.',
+      kind: ApiErrorKind.refused,
+    );
   }
 
   @override
   Future<AttendanceToday> getToday() async {
     // Without it the attendance could not be sent afterwards.
-    _employeeNumber;
-    final data = _data(await _api.get('/attendance/today'));
+    _requireEmployeeNumber();
+    return _today(await _api.get('/attendance/today'));
+  }
+
+  @override
+  Future<AttendanceToday> checkIn(AttendanceEvidence evidence) =>
+      _submit('/attendance/check-in', evidence);
+
+  @override
+  Future<AttendanceToday> checkOut(AttendanceEvidence evidence) =>
+      _submit('/attendance/check-out', evidence);
+
+  Future<AttendanceToday> _submit(
+    String path,
+    AttendanceEvidence evidence,
+  ) async {
+    _requireEmployeeNumber();
+    final location = evidence.location;
+    return _today(
+      await _api.postForm(
+        path,
+        fields: {
+          'latitude': '${location.latitude}',
+          'longitude': '${location.longitude}',
+          'accuracy': '${location.accuracyMeters}',
+          'location_recorded_at': _iso(location.recordedAt),
+          // A mocked location is blocked before the photo is taken, so there
+          // is never evidence with one.
+          'is_mocked': '0',
+          'photo_taken_at': _iso(evidence.photoTakenAt),
+          'device_id': 'E-Presensi Mobile',
+        },
+        file: ApiFile(
+          field: 'photo',
+          name: 'presensi.jpg',
+          path: evidence.photoPath,
+        ),
+      ),
+    );
+  }
+
+  static AttendanceToday _today(Object? payload) {
+    final data = payload is Map<String, dynamic> ? payload['data'] : null;
+    if (data is! Map<String, dynamic>) throw const ApiException.unreadable();
     return AttendanceToday(
       checkIn: parseServerTime(data['check_in_at']),
       checkOut: parseServerTime(data['check_out_at']),
     );
   }
 
-  @override
-  Future<AttendanceToday> checkIn() async {
-    final today = await getToday();
-    return today.checkIn == null ? _submit('/clockin') : today;
-  }
-
-  @override
-  Future<AttendanceToday> checkOut() => _submit('/clockout');
-
-  Future<AttendanceToday> _submit(String path) async {
-    final employee = _employeeNumber;
-    final serverNow = _serverTime(now());
-    final data = _data(
-      await _api.post(path, {
-        'nip': employee,
-        'absent_date': _date(serverNow),
-        'absent_time': _time(serverNow),
-        'device_id': 'E-Presensi Mobile',
-      }),
-    );
-    final checkIn = parseServerTime(data['clock_in_time']);
-    if (checkIn == null) throw const ApiException.unreadable();
-    return AttendanceToday(
-      checkIn: checkIn,
-      checkOut: parseServerTime(data['clock_out_time']),
-    );
-  }
-
-  static Map<String, dynamic> _data(Object? payload) {
-    final data = payload is Map<String, dynamic> ? payload['data'] : null;
-    if (data is! Map<String, dynamic>) throw const ApiException.unreadable();
-    return data;
-  }
-
-  /// WIB wall-clock time, carried in a UTC value.
-  static DateTime _serverTime(DateTime time) => time.toUtc().add(_serverOffset);
-
-  static String _two(int value) => value.toString().padLeft(2, '0');
-
-  static String _date(DateTime time) =>
-      '${time.year}-${_two(time.month)}-${_two(time.day)}';
-
-  static String _time(DateTime time) =>
-      '${_two(time.hour)}:${_two(time.minute)}:${_two(time.second)}';
+  /// With a time zone ("…Z"), so the server does not have to guess it.
+  static String _iso(DateTime time) => time.toUtc().toIso8601String();
 }

@@ -233,7 +233,8 @@ class _AttendancePageState extends State<AttendancePage> {
 
   Future<void> _confirmAttendance() async {
     final action = _pendingAction;
-    if (_evidence == null || action == null || _isSending) return;
+    final evidence = _evidence;
+    if (evidence == null || action == null || _isSending) return;
 
     setState(() {
       _isSending = true;
@@ -241,8 +242,8 @@ class _AttendancePageState extends State<AttendancePage> {
     });
     try {
       final today = action == _AttendanceAction.checkIn
-          ? await _attendanceService.checkIn()
-          : await _attendanceService.checkOut();
+          ? await _attendanceService.checkIn(evidence)
+          : await _attendanceService.checkOut(evidence);
       if (!mounted) return;
       setState(() => _today = today);
       _finishSending(action);
@@ -255,8 +256,8 @@ class _AttendancePageState extends State<AttendancePage> {
         });
         return;
       }
-      // The answer may have been lost after the record was saved, and sending
-      // a check-in twice is recorded as a check-out. Ask the server first.
+      // The answer may have been lost after the record was saved. Ask the
+      // server before showing a failure.
       await _loadToday();
       if (!mounted) return;
       if (_isRecorded(action)) {

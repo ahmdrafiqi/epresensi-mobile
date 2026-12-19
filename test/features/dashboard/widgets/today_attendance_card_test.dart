@@ -1,5 +1,6 @@
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/attendance/data/attendance_service.dart';
+import 'package:e_presensimobile/features/attendance/models/attendance_capture.dart';
 import 'package:e_presensimobile/features/attendance/models/attendance_today.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/today_attendance_card.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
@@ -24,10 +25,12 @@ class _FakeService implements AttendanceService {
   }
 
   @override
-  Future<AttendanceToday> checkIn() => throw StateError('never from Beranda');
+  Future<AttendanceToday> checkIn(AttendanceEvidence evidence) =>
+      throw StateError('never from Beranda');
 
   @override
-  Future<AttendanceToday> checkOut() => throw StateError('never from Beranda');
+  Future<AttendanceToday> checkOut(AttendanceEvidence evidence) =>
+      throw StateError('never from Beranda');
 }
 
 final _in = DateTime(2026, 12, 19, 7, 5);

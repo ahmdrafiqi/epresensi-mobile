@@ -13,8 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 const _sentDataNotice =
-    'Yang dikirim ke server hanya jam presensi dari perangkat. Foto dan '
-    'lokasi diperiksa di perangkat dan belum dikirim.';
+    'Foto dan lokasi Anda dikirim ke server saat presensi dikonfirmasi. '
+    'Jam presensi memakai jam server.';
 
 Future<void> _pumpPage(
   WidgetTester tester,
@@ -615,11 +615,11 @@ class FakeAttendanceService implements AttendanceService {
   }
 
   @override
-  Future<AttendanceToday> checkIn() =>
+  Future<AttendanceToday> checkIn(AttendanceEvidence evidence) =>
       _send('in', AttendanceToday(checkIn: DateTime(2026, 12, 6, 7, 31)));
 
   @override
-  Future<AttendanceToday> checkOut() => _send(
+  Future<AttendanceToday> checkOut(AttendanceEvidence evidence) => _send(
     'out',
     AttendanceToday(
       checkIn: today.checkIn,

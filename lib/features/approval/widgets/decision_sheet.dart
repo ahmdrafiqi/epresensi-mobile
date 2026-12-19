@@ -1,6 +1,6 @@
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
 import 'package:e_presensimobile/features/approval/models/approval_request.dart';
-import 'package:e_presensimobile/features/requests/widgets/pending_requests_section.dart';
+import 'package:e_presensimobile/shared/formatting/indonesian_date.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_form_parts.dart';
 import 'package:flutter/material.dart';
 
@@ -73,7 +73,7 @@ class _DecisionSheetState extends State<_DecisionSheet> {
           const SizedBox(height: AppSpacing.sm),
           Text(
             '${item.employeeName} · ${item.request.type}, '
-            '${PendingRequestsSection.dateRange(item.request.from, item.request.to)}. '
+            '${IndonesianDate.range(item.request.from, item.request.to)}. '
             '${approve ? 'Kuota cuti atau izin pemohon akan dipotong sesuai hari kerja. ' : ''}'
             'Keputusan tidak dapat diubah dari aplikasi.',
             style: theme.textTheme.bodyMedium?.copyWith(

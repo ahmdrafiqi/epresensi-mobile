@@ -1,5 +1,37 @@
 import 'package:flutter/foundation.dart';
 
+enum ApprovalStatus {
+  pending('Menunggu'),
+  approved('Disetujui'),
+  rejected('Ditolak');
+
+  final String label;
+
+  const ApprovalStatus(this.label);
+}
+
+/// One of the user's own requests as the server knows it.
+class SubmittedRequest {
+  final LeaveRequest request;
+  final ApprovalStatus status;
+
+  /// Who decided, and what they wrote. Null while it waits.
+  final String? reviewerName;
+  final String? reviewNote;
+  final String? attachmentName;
+
+  const SubmittedRequest({
+    required this.request,
+    required this.status,
+    this.reviewerName,
+    this.reviewNote,
+    this.attachmentName,
+  });
+
+  bool isWaitingFor(LeaveRequest other) =>
+      status == ApprovalStatus.pending && request == other;
+}
+
 /// A leave or permit request. Two requests with the same content are equal.
 @immutable
 class LeaveRequest {

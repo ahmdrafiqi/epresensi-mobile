@@ -1,14 +1,7 @@
 import 'package:e_presensimobile/features/requests/models/leave_request.dart';
 
-enum ApprovalStatus {
-  pending('Menunggu'),
-  approved('Disetujui'),
-  rejected('Ditolak');
-
-  final String label;
-
-  const ApprovalStatus(this.label);
-}
+export 'package:e_presensimobile/features/requests/models/leave_request.dart'
+    show ApprovalStatus;
 
 /// An employee's request as seen by the person who decides on it.
 class ApprovalRequest {
