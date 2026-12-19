@@ -12,6 +12,7 @@ enum ApprovalStatus {
 
 /// One of the user's own requests as the server knows it.
 class SubmittedRequest {
+  final int id;
   final LeaveRequest request;
   final ApprovalStatus status;
 
@@ -21,6 +22,7 @@ class SubmittedRequest {
   final String? attachmentName;
 
   const SubmittedRequest({
+    required this.id,
     required this.request,
     required this.status,
     this.reviewerName,

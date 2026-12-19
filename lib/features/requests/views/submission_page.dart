@@ -7,6 +7,7 @@ import 'package:e_presensimobile/features/auth/presentation/sign_in_again.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:e_presensimobile/features/notifications/widgets/notification_header_button.dart';
 import 'package:e_presensimobile/features/requests/data/leave_request_service.dart';
+import 'package:e_presensimobile/features/requests/data/request_attachment_service.dart';
 import 'package:e_presensimobile/features/requests/models/leave_request.dart';
 import 'package:e_presensimobile/features/requests/widgets/my_requests_section.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_attachment_section.dart';
@@ -34,6 +35,7 @@ class SubmissionPage extends StatefulWidget {
   /// Employee number of the signed-in user; requests are filed under it.
   final String? nopek;
   final LeaveRequestService? service;
+  final RequestAttachmentService? attachmentService;
 
   final SubmissionAttachmentPicker? pickAttachment;
 
@@ -44,6 +46,7 @@ class SubmissionPage extends StatefulWidget {
     super.key,
     this.nopek,
     this.service,
+    this.attachmentService,
     this.pickAttachment,
     this.now = DateTime.now,
   });
@@ -493,6 +496,7 @@ class _SubmissionPageState extends State<SubmissionPage> {
                             requests: _requests,
                             error: _requestsError?.message,
                             onRetry: _loadRequests,
+                            attachmentService: widget.attachmentService,
                           ),
                       ],
                     ),

@@ -14,7 +14,7 @@ class ApiClient {
   static const _timeout = Duration(seconds: 15);
 
   /// Photos and documents take longer on a slow connection.
-  static const _uploadTimeout = Duration(seconds: 60);
+  static const _fileTimeout = Duration(seconds: 60);
 
   final http.Client? client;
   final SessionStore _sessionStore;
@@ -30,6 +30,21 @@ class ApiClient {
           ? http.get(uri, headers: headers)
           : client!.get(uri, headers: headers);
     });
+  }
+
+  /// Downloads a file, e.g. an attachment.
+  Future<Uint8List> getBytes(String path) async {
+    final response = await _request(
+      timeout: _fileTimeout,
+      (headers) => client == null
+          ? http.get(_uri(path), headers: headers)
+          : client!.get(_uri(path), headers: headers),
+    );
+    final type = response.headers['content-type'] ?? '';
+    final isFile = !type.contains('json') && !type.contains('text/html');
+    if (response.statusCode == 200 && isFile) return response.bodyBytes;
+    _decode(response); // Throws the reason of a refusal.
+    throw const ApiException.unreadable();
   }
 
   Future<Object?> post(String path, Map<String, Object?> body) {
@@ -49,7 +64,7 @@ class ApiClient {
     required Map<String, String> fields,
     required ApiFile file,
   }) {
-    return _send(timeout: _uploadTimeout, (headers) async {
+    return _send(timeout: _fileTimeout, (headers) async {
       final request = http.MultipartRequest('POST', _uri(path))
         ..headers.addAll(headers)
         ..fields.addAll(fields)
@@ -83,11 +98,15 @@ class ApiClient {
   Future<Object?> _send(
     Future<http.Response> Function(Map<String, String> headers) request, {
     Duration timeout = _timeout,
+  }) async => _decode(await _request(request, timeout: timeout));
+
+  Future<http.Response> _request(
+    Future<http.Response> Function(Map<String, String> headers) request, {
+    Duration timeout = _timeout,
   }) async {
     final token = await _readToken();
-    final http.Response response;
     try {
-      response = await request({
+      return await request({
         'Accept': 'application/json',
         'Authorization': 'Bearer $token',
       }).timeout(timeout);
@@ -102,7 +121,10 @@ class ApiClient {
         kind: ApiErrorKind.noAnswer,
       );
     }
+  }
 
+  /// The JSON of a successful answer; every other answer throws.
+  static Object? _decode(http.Response response) {
     final status = response.statusCode;
     if (status == 401) throw const ApiException.signedOut();
     // May come from the web server in front of the API, without JSON.

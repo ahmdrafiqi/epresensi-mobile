@@ -64,6 +64,7 @@ class ApiApprovalService implements ApprovalService {
       nopek: row['nopek']?.toString() ?? '',
       request: leaveRequestFromRow(row),
       status: status,
+      attachmentName: textOrNull(row['attachment_name']),
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:e_presensimobile/features/attendance/widgets/attendance_steps_ca
 import 'package:e_presensimobile/features/auth/presentation/sign_in_again.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
 import 'package:e_presensimobile/features/notifications/widgets/notification_header_button.dart';
+import 'package:e_presensimobile/features/requests/data/request_attachment_service.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_type_selector.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:e_presensimobile/shared/widgets/app_page_header.dart';
@@ -25,6 +26,7 @@ class ApprovalPage extends StatefulWidget {
   /// Shows a back button when opened as its own screen.
   final bool showBackButton;
   final ApprovalService? service;
+  final RequestAttachmentService? attachmentService;
 
   const ApprovalPage({
     super.key,
@@ -32,6 +34,7 @@ class ApprovalPage extends StatefulWidget {
     this.nopek,
     this.showBackButton = false,
     this.service,
+    this.attachmentService,
   });
 
   @override
@@ -223,6 +226,7 @@ class _ApprovalPageState extends State<ApprovalPage> {
                     item: item,
                     isOwn: item.nopek.isNotEmpty && item.nopek == widget.nopek,
                     isBusy: _busyId == item.id,
+                    attachmentService: widget.attachmentService,
                     error: _decisionError?.$1 == item.id
                         ? _decisionError!.$2
                         : null,

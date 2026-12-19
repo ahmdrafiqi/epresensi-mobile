@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/approval/data/approval_service.dart';
 import 'package:e_presensimobile/features/approval/models/approval_request.dart';
 import 'package:e_presensimobile/features/approval/views/approval_page.dart';
 import 'package:e_presensimobile/features/approval/widgets/approval_request_card.dart';
+import 'package:e_presensimobile/features/requests/data/request_attachment_service.dart';
 import 'package:e_presensimobile/features/requests/models/leave_request.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +20,9 @@ ApprovalRequest _item(
   ApprovalStatus status = ApprovalStatus.pending,
   String? nopek,
   int day = 21,
+  String? attachment,
 }) => ApprovalRequest(
+  attachmentName: attachment,
   id: id,
   employeeName: name,
   nopek: nopek ?? '10$id',
@@ -30,6 +34,19 @@ ApprovalRequest _item(
   ),
   status: status,
 );
+
+class _FakeFiles implements RequestAttachmentService {
+  final opened = <int>[];
+
+  @override
+  Future<Uint8List> download(int requestId) async {
+    opened.add(requestId);
+    throw const ApiException(
+      'Lampiran tidak ditemukan.',
+      kind: ApiErrorKind.refused,
+    );
+  }
+}
 
 class _FakeService implements ApprovalService {
   List<ApprovalRequest> items;
@@ -80,12 +97,17 @@ Future<void> _pump(
   WidgetTester tester,
   _FakeService service, {
   TargetPlatform platform = TargetPlatform.android,
+  RequestAttachmentService? files,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.lightTheme.copyWith(platform: platform),
       home: Scaffold(
-        body: ApprovalPage(nopek: '999', service: service),
+        body: ApprovalPage(
+          nopek: '999',
+          service: service,
+          attachmentService: files,
+        ),
       ),
     ),
   );
@@ -126,6 +148,26 @@ void main() {
     expect(find.text('Ditolak'), findsOneWidget);
     expect(find.text('Setujui'), findsNothing);
     expect(find.text('Tolak'), findsNothing);
+  });
+
+  testWidgets('the attachment can be opened before deciding', (tester) async {
+    final files = _FakeFiles();
+    await _pump(
+      tester,
+      _FakeService([
+        _item(1, 'Budi', attachment: 'surat dokter.pdf'),
+        _item(2, 'Citra', day: 25),
+      ]),
+      files: files,
+    );
+    expect(find.text('Lampiran: surat dokter.pdf'), findsOneWidget);
+    await _tap(tester, find.text('Lihat lampiran'));
+    expect(files.opened, [1]);
+    expect(find.text('Lampiran tidak ditemukan.'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Setujui'), findsNWidgets(2));
   });
 
   testWidgets('approve asks first and then shows the recorded status', (

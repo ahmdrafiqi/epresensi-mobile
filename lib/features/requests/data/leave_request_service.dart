@@ -78,8 +78,10 @@ class ApiLeaveRequestService implements LeaveRequestService {
       'ditolak' => ApprovalStatus.rejected,
       _ => null,
     };
-    if (status == null) throw const ApiException.unreadable();
+    final id = row['id'];
+    if (status == null || id is! int) throw const ApiException.unreadable();
     return SubmittedRequest(
+      id: id,
       request: leaveRequestFromRow({
         'type': row['type_label'],
         'date_from': row['start_date'],
@@ -87,21 +89,21 @@ class ApiLeaveRequestService implements LeaveRequestService {
         'reason': row['reason'],
       }),
       status: status,
-      reviewerName: _text(row['reviewer_name']),
-      reviewNote: _text(row['review_note']),
-      attachmentName: _text(row['attachment_name']),
+      reviewerName: textOrNull(row['reviewer_name']),
+      reviewNote: textOrNull(row['review_note']),
+      attachmentName: textOrNull(row['attachment_name']),
     );
-  }
-
-  static String? _text(Object? value) {
-    final text = value?.toString().trim() ?? '';
-    return text.isEmpty ? null : text;
   }
 
   static String _date(DateTime date) {
     String two(int value) => value.toString().padLeft(2, '0');
     return '${date.year}-${two(date.month)}-${two(date.day)}';
   }
+}
+
+String? textOrNull(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
 }
 
 /// Reads one row of the request lists. Throws an [ApiException] when the

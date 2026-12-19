@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/requests/data/leave_request_service.dart';
+import 'package:e_presensimobile/features/requests/data/request_attachment_service.dart';
 import 'package:e_presensimobile/features/requests/models/leave_request.dart';
 import 'package:e_presensimobile/features/requests/views/submission_page.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
@@ -64,10 +65,24 @@ class _FakeService implements LeaveRequestService {
     if (sendFailure == null || savesBeforeFailing) {
       mine.insert(
         0,
-        SubmittedRequest(request: request, status: ApprovalStatus.pending),
+        SubmittedRequest(
+          id: mine.length + 1,
+          request: request,
+          status: ApprovalStatus.pending,
+        ),
       );
     }
     if (sendFailure case final failure?) throw failure;
+  }
+}
+
+class _FakeFiles implements RequestAttachmentService {
+  final opened = <int>[];
+
+  @override
+  Future<Uint8List> download(int requestId) async {
+    opened.add(requestId);
+    return _pngBytes;
   }
 }
 
@@ -86,6 +101,7 @@ Future<void> _pump(
   SubmissionAttachmentPicker? pickAttachment,
   DateTime Function() now = _today,
   LeaveRequestService? service,
+  RequestAttachmentService? files,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -95,6 +111,7 @@ Future<void> _pump(
           pickAttachment: pickAttachment,
           now: now,
           service: service ?? _FakeService(sendFailure: _serverError),
+          attachmentService: files,
         ),
       ),
     ),
@@ -704,6 +721,7 @@ void main() {
       int day, [
       ApprovalStatus status = ApprovalStatus.pending,
     ]) => SubmittedRequest(
+      id: day,
       request: LeaveRequest(
         type: 'Izin Sakit',
         from: DateTime(2026, 12, day),
@@ -736,6 +754,19 @@ void main() {
       }
       expect(find.text('Diputuskan oleh Pengawas A'), findsNWidgets(2));
       expect(find.text('Lihat semua'), findsNothing);
+    });
+
+    testWidgets('the attachment opens; only rows that have one', (
+      tester,
+    ) async {
+      final service = _FakeService()
+        ..mine.addAll([item(10), item(14, ApprovalStatus.rejected)]);
+      final files = _FakeFiles();
+      await _pump(tester, service: service, files: files);
+      await _tap(tester, find.text('Lihat lampiran'));
+      expect(files.opened, [14]);
+      expect(find.widgetWithText(AppBar, 'surat.pdf'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
     });
 
     testWidgets('five first, the rest on request', (tester) async {

@@ -1,7 +1,9 @@
 import 'package:e_presensimobile/app/theme/app_dimensions.dart';
 import 'package:e_presensimobile/features/attendance/widgets/attendance_steps_card.dart';
+import 'package:e_presensimobile/features/requests/data/request_attachment_service.dart';
 import 'package:e_presensimobile/features/requests/models/leave_request.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_status_pill.dart';
+import 'package:e_presensimobile/features/requests/widgets/view_attachment_button.dart';
 import 'package:e_presensimobile/shared/formatting/indonesian_date.dart';
 import 'package:flutter/material.dart';
 
@@ -14,12 +16,14 @@ class MyRequestsSection extends StatefulWidget {
   final List<SubmittedRequest>? requests;
   final String? error;
   final VoidCallback onRetry;
+  final RequestAttachmentService? attachmentService;
 
   const MyRequestsSection({
     super.key,
     required this.requests,
     required this.error,
     required this.onRetry,
+    this.attachmentService,
   });
 
   @override
@@ -83,7 +87,10 @@ class _MyRequestsSectionState extends State<MyRequestsSection> {
                     children: [
                       for (final (index, item) in visible.indexed) ...[
                         if (index > 0) const Divider(height: 1),
-                        _RequestRow(item: item),
+                        _RequestRow(
+                          item: item,
+                          attachmentService: widget.attachmentService,
+                        ),
                       ],
                     ],
                   ),
@@ -105,8 +112,9 @@ class _MyRequestsSectionState extends State<MyRequestsSection> {
 
 class _RequestRow extends StatelessWidget {
   final SubmittedRequest item;
+  final RequestAttachmentService? attachmentService;
 
-  const _RequestRow({required this.item});
+  const _RequestRow({required this.item, required this.attachmentService});
 
   @override
   Widget build(BuildContext context) {
@@ -123,33 +131,44 @@ class _RequestRow extends StatelessWidget {
       if (item.reviewNote case final note?) 'Catatan: $note',
     ];
 
-    return MergeSemantics(
-      child: Padding(
-        padding: AppSpacing.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // The pill moves below the title when both do not fit.
-            Wrap(
-              spacing: AppSpacing.sm,
-              runSpacing: AppSpacing.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
+    return Padding(
+      padding: AppSpacing.card,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  request.type,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    color: theme.colorScheme.secondary,
-                  ),
+                // The pill moves below the title when both do not fit.
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      request.type,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: theme.colorScheme.secondary,
+                      ),
+                    ),
+                    RequestStatusPill(status: item.status),
+                  ],
                 ),
-                RequestStatusPill(status: item.status),
+                for (final detail in details) ...[
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(detail, style: muted),
+                ],
               ],
             ),
-            for (final detail in details) ...[
-              const SizedBox(height: AppSpacing.xxs),
-              Text(detail, style: muted),
-            ],
-          ],
-        ),
+          ),
+          if (item.attachmentName case final name?)
+            ViewAttachmentButton(
+              requestId: item.id,
+              name: name,
+              service: attachmentService,
+            ),
+        ],
       ),
     );
   }

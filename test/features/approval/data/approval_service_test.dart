@@ -18,6 +18,7 @@ Map<String, Object?> _row(int id, String status) => {
   'reason': 'Demam',
   'details': null,
   'status': status,
+  'attachment_name': id == 2 ? 'surat.pdf' : null,
 };
 
 void main() {
@@ -59,6 +60,7 @@ void main() {
     expect(requests.single.url.path, endsWith('/absensi/history'));
     expect(items.map((i) => i.id), [1, 2, 3]);
     expect(items.map((i) => i.status), ApprovalStatus.values);
+    expect(items.map((i) => i.attachmentName), [null, 'surat.pdf', null]);
     expect(items.first.employeeName, 'Budi');
     expect(items.first.nopek, '0123');
     expect(items.first.request.from, DateTime(2026, 12, 21));

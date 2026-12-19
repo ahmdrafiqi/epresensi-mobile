@@ -3,8 +3,10 @@ import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/approval/models/approval_request.dart';
 import 'package:e_presensimobile/features/attendance/widgets/attendance_steps_card.dart';
 import 'package:e_presensimobile/features/dashboard/widgets/employee/employee_layout.dart';
+import 'package:e_presensimobile/features/requests/data/request_attachment_service.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_form_parts.dart';
 import 'package:e_presensimobile/features/requests/widgets/request_status_pill.dart';
+import 'package:e_presensimobile/features/requests/widgets/view_attachment_button.dart';
 import 'package:e_presensimobile/shared/formatting/indonesian_date.dart';
 import 'package:e_presensimobile/shared/widgets/button_loading_indicator.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +21,7 @@ class ApprovalRequestCard extends StatelessWidget {
   /// A decision on this request is being sent.
   final bool isBusy;
   final String? error;
+  final RequestAttachmentService? attachmentService;
 
   /// Null disables both buttons.
   final void Function(bool approve)? onDecide;
@@ -30,6 +33,7 @@ class ApprovalRequestCard extends StatelessWidget {
     required this.isBusy,
     required this.error,
     required this.onDecide,
+    this.attachmentService,
   });
 
   @override
@@ -39,6 +43,7 @@ class ApprovalRequestCard extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final request = item.request;
+    final attachmentName = item.attachmentName;
 
     return Card(
       semanticContainer: false,
@@ -79,9 +84,19 @@ class ApprovalRequestCard extends StatelessWidget {
                     const SizedBox(height: AppSpacing.xxs),
                     Text('Alasan: ${request.reason}', style: muted),
                   ],
+                  if (attachmentName != null) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text('Lampiran: $attachmentName', style: muted),
+                  ],
                 ],
               ),
             ),
+            if (attachmentName != null)
+              ViewAttachmentButton(
+                requestId: item.id,
+                name: attachmentName,
+                service: attachmentService,
+              ),
             if (error != null) ...[
               const SizedBox(height: AppSpacing.md),
               AttendanceInlineMessage(

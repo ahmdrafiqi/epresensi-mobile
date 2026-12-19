@@ -11,11 +11,15 @@ class ApprovalRequest {
   final LeaveRequest request;
   final ApprovalStatus status;
 
+  /// Null without an attachment.
+  final String? attachmentName;
+
   const ApprovalRequest({
     required this.id,
     required this.employeeName,
     required this.nopek,
     required this.request,
     required this.status,
+    this.attachmentName,
   });
 }

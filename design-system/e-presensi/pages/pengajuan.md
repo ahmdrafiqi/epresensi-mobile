@@ -3,7 +3,8 @@
 > **Status: IMPLEMENTED and connected** to `POST /absensi/approval-requests` (with the attachment) and
 > `GET /leave-requests`. Differences from the text below: "Izin" also asks for *Jenis izin*
 > (Sakit / Khusus); "Pengajuan saya" sits below the form: newest first, five rows + "Lihat semua",
-> status pill, reviewer, note and attachment name.
+> status pill, reviewer, note, and "Lihat lampiran" (image or PDF, full screen, zoomable; also on
+> the approval card). Attachments are never kept on the device.
 > Read with `../MASTER.md`. Rules here override MASTER for this screen only.
 > Code: `lib/features/requests/views/submission_page.dart` and `lib/features/requests/widgets/`,
 > shared `pickDate()` in `lib/shared/widgets/adaptive_date_picker.dart`, Indonesian dates in

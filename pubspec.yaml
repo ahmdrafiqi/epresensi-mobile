@@ -39,6 +39,7 @@ dependencies:
   google_fonts: ^9.0.0
   http: ^1.6.0
   image_picker: ^1.2.4
+  pdfx: ^2.11.1
 
 dev_dependencies:
   flutter_test:

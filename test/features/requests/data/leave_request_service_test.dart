@@ -76,6 +76,7 @@ void main() {
       ApprovalStatus.approved,
       ApprovalStatus.rejected,
     ]);
+    expect(mine.first.id, 1);
     expect(mine.first.reviewerName, isNull);
     expect(mine.last.reviewerName, 'Pengawas A');
     expect(mine.last.reviewNote, 'Jadwal penuh');
