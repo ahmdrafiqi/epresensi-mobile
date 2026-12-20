@@ -95,6 +95,15 @@ class PasswordOtpService {
       return payload!;
     }
 
+    // An older backend without these endpoints; its own answer is in English
+    // or a redirect to the website.
+    if (const {302, 404, 405}.contains(status)) {
+      throw PasswordOtpException(
+        'Pemulihan password belum tersedia. Hubungi administrator.',
+        statusCode: status,
+      );
+    }
+
     throw PasswordOtpException(
       // 5xx messages are technical; show a general one instead.
       (status < 500 ? _message(payload) : null) ??

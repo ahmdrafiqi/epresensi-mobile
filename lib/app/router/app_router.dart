@@ -33,10 +33,12 @@ class ApiConstants {
   static String get passwordOtpVerify => '$baseUrl/password-otp/verify';
   static String get passwordOtpReset => '$baseUrl/password-otp/reset';
 
-  /// Turns on "Lupa password" with OTP. Off until the backend endpoints
-  /// (docs/KEBUTUHAN_API_BACKEND.md, A4) are live.
+  /// "Lupa password" with OTP (docs/KEBUTUHAN_API_BACKEND.md, A4). Build with
+  /// `--dart-define=PASSWORD_OTP_ENABLED=false` while the server cannot send
+  /// email.
   static const passwordOtpEnabled = bool.fromEnvironment(
     'PASSWORD_OTP_ENABLED',
+    defaultValue: true,
   );
 }
 

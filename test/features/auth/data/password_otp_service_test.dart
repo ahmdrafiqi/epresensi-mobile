@@ -114,6 +114,15 @@ void main() {
       _service(500, {'message': 'SQLSTATE[42S02]'}).requestCode('a@b.c'),
       _fails('Server sedang bermasalah. Coba lagi nanti.', status: 500),
     );
+    for (final status in [302, 404, 405]) {
+      await expectLater(
+        _service(status, {'message': 'Not supported.'}).requestCode('a@b.c'),
+        _fails(
+          'Pemulihan password belum tersedia. Hubungi administrator.',
+          status: status,
+        ),
+      );
+    }
     final offline = PasswordOtpService(
       client: MockClient((_) async => throw http.ClientException('offline')),
     );

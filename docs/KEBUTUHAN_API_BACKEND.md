@@ -36,7 +36,7 @@ Dokumen ini untuk tim backend (Laravel). Isinya: API apa saja yang dibutuhkan ap
 |---|---|
 | **Sudah dipakai Flutter** (kontrak sudah berjalan, jangan diubah tanpa koordinasi) | `POST /login`, `GET /me`, `POST /logout` |
 | **Dibutuhkan sekarang** (UI sudah jadi, menunggu API) | Presensi hari ini, absen masuk, absen pulang, riwayat presensi, ringkasan riwayat, ringkasan dashboard, kirim pengajuan cuti/izin, notifikasi |
-| **Dibutuhkan untuk fitur baru** (UI sudah jadi, menunggu API) | Lupa password dengan OTP: A4 |
+| **Sudah dibuat, menunggu dipasang di server** | Lupa password dengan OTP: A4 |
 | **Dibutuhkan nanti** (UI belum dibuat, tapi pasti diperlukan) | Daftar dan detail pengajuan saya |
 | **Menunggu keputusan bisnis** | Batas tim dan tahapan persetujuan (Manager, Pengawas), pembatalan pengajuan, lembur |
 
@@ -46,14 +46,13 @@ Tiga role yang dikenali aplikasi: `pekerja`, `manager`, `pengawas`. Role lama `k
 
 ## 2. Kondisi integrasi saat ini
 
-> **Pembaruan 20 Desember 2026.** C1–C3, D1, E1, F1–F3, dan lampiran sudah dibuat di backend, di branch `fitur/api-mobile`, dan aplikasi sudah memakainya. Semuanya baru berjalan setelah branch itu dipasang di server (`php artisan migrate`, batas upload PHP di atas 5 MB). **Pasang backend dulu, baru rilis aplikasi.** Catatan "belum ada di server" di bagian lain dokumen ini ditulis sebelum branch tersebut dibuat.
+> **Pembaruan 20 Desember 2026.** A4, C1–C3, D1, E1, F1–F3, dan lampiran sudah dibuat di backend, di branch `fitur/api-mobile`, dan aplikasi sudah memakainya. Semuanya baru berjalan setelah branch itu dipasang di server (`php artisan migrate`, batas upload PHP di atas 5 MB). **Pasang backend dulu, baru rilis aplikasi.** Catatan "belum ada di server" di bagian lain dokumen ini ditulis sebelum branch tersebut dibuat.
 
 - **Base URL (development):** `https://api.sinergi.ftseisiak.com/api`. Bisa diganti saat build dengan `--dart-define=API_BASE_URL=...`. Build rilis wajib HTTPS (`lib/app/router/app_router.dart`).
 - **Endpoint yang sudah dipanggil Flutter:** `POST /login`, `GET /me`, `POST /logout` (`auth_service.dart`); `GET /attendance/today`, `POST /attendance/check-in`, `POST /attendance/check-out` (`attendance_service.dart`); `GET /attendance/history` (`history_service.dart`); `GET /dashboard/summary` (`dashboard_summary_service.dart`); `GET /leave-requests` dan `POST /absensi/approval-requests` (`leave_request_service.dart`); `GET /absensi/history`, `POST /absensi/approve/{id}`, `POST /absensi/reject/{id}` (`approval_service.dart`).
 - **Belum terhubung ke server:**
   - **Notifikasi**: menampilkan "belum tersedia". Tidak ada data contoh.
   - **Lembur** dan **rasio kehadiran** di Ringkasan Kehadiran: tampil "—" karena servernya belum mengirim nilainya.
-  - **Lupa password dengan OTP** (A4).
 - **Catatan:** saat analisis ini, `POST /login` di server development mengembalikan HTTP 500 (juga untuk body kosong). Seharusnya body kosong menghasilkan 422. Mohon dicek.
 
 ---
@@ -271,11 +270,19 @@ Dipakai oleh `/login` dan `/me` (`lib/shared/models/user_model.dart`).
 - **Response 200:** `{ "status": "success", "message": "Logout berhasil" }`
 - Jika logout gagal di server, Flutter tetap menghapus sesi lokal dan menampilkan pesan dari `message`.
 
-#### A4. Lupa password dengan kode OTP — *baru, belum ada di backend*
+#### A4. Lupa password dengan kode OTP — *sudah dibuat, menunggu dipasang di server*
+
+> **Pembaruan 20 Desember 2026.** API ini ada di branch backend `fitur/api-mobile` (`PasswordOtpController`) dan aplikasi sudah memakainya. Sebelum merilis aplikasi:
+>
+> 1. Jalankan `php artisan migrate` (tabel baru `password_otps`).
+> 2. Isi `MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, dan `MAIL_FROM_NAME="E-Presensi"` di `.env` server, lalu jalankan `php artisan config:clear`. Selama masih `MAIL_MAILER=log`, kode tidak sampai ke pengguna dan malah tertulis di file log.
+> 3. Queue worker **tidak** diperlukan: email dikirim setelah jawaban API terkirim. Jika pengiriman gagal, sebabnya tercatat di `storage/logs/laravel.log` dengan awalan "Email kode OTP gagal dikirim".
+>
+> Daftar "Yang perlu diperbaiki di backend" di bawah ditulis sebelum API ini dibuat; yang masih berlaku hanya nomor 2, 6, dan 7.
 
 - **Keputusan (19 Desember 2026):** aplikasi mobile memakai **kode OTP 6 digit lewat email**. Semua langkah selesai di dalam aplikasi.
 - **Role:** publik (belum login). **Content-Type:** `application/json`.
-- **Dipakai di:** `lib/features/auth/presentation/forgot_password_screen.dart`, `password_otp_service.dart`. Fitur ini dinyalakan dengan `PASSWORD_OTP_ENABLED=true` saat build; bawaannya mati sampai API siap.
+- **Dipakai di:** `lib/features/auth/presentation/forgot_password_screen.dart`, `password_otp_service.dart`. Fitur ini menyala secara bawaan; matikan dengan `--dart-define=PASSWORD_OTP_ENABLED=false` jika server belum bisa mengirim email.
 - **Endpoint lama** `POST /forgot-password/send-link` dan `POST /forgot-password/reset` **tidak dipakai mobile dan tidak perlu diubah untuk fitur ini**. Nama endpoint di bawah adalah usulan.
 
 **Alur:**
@@ -424,7 +431,7 @@ Halaman Profil (`lib/features/profile/presentation/screen/profile_page.dart`) me
 - **Semua data diambil dari Objek User** (A1/A2). **Tidak perlu endpoint profil terpisah.**
 - Tidak ada fitur ubah profil, ubah foto, atau ganti password saat sudah login. Jangan dibuat untuk aplikasi ini kecuali tim memutuskan menambah fiturnya.
 - **Foto profil:** kirim URL https lengkap di `profile_photo` yang bisa dibuka langsung oleh aplikasi. Jika foto butuh token untuk diakses, kabari kami (lihat Q12).
-- Tombol "Lupa Password?" di login saat ini hanya menampilkan "Pemulihan password belum tersedia. Hubungi administrator." Layar OTP sudah dibuat dan akan menggantikannya setelah API A4 tersedia.
+- Tombol "Lupa Password?" di login membuka alur OTP (A4).
 
 ### C. Presensi
 

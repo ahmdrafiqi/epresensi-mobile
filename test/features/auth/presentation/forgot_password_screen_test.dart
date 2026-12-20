@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:e_presensimobile/app/router/app_router.dart';
 import 'package:e_presensimobile/app/theme/app_theme.dart';
 import 'package:e_presensimobile/features/auth/data/auth_service.dart';
 import 'package:e_presensimobile/features/auth/data/password_otp_service.dart';
@@ -288,7 +289,7 @@ void main() {
   group('from Login', () {
     Future<void> openFromLogin(
       WidgetTester tester, {
-      required bool enabled,
+      bool enabled = ApiConstants.passwordOtpEnabled,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -319,28 +320,29 @@ void main() {
       );
     });
 
-    testWidgets('on: full flow returns to Login with the email filled in', (
-      tester,
-    ) async {
-      await openFromLogin(tester, enabled: true);
-      await goToPassword(tester);
-      await fillPasswords(tester);
-      await tapButton(tester, 'Simpan password');
-      await tester.pumpAndSettle();
+    testWidgets(
+      'default: full flow returns to Login with the email filled in',
+      (tester) async {
+        await openFromLogin(tester);
+        await goToPassword(tester);
+        await fillPasswords(tester);
+        await tapButton(tester, 'Simpan password');
+        await tester.pumpAndSettle();
 
-      expect(server.requests.last.$1, 'reset');
-      expect(server.requests.last.$2, {
-        'email': 'andi@contoh.com',
-        'reset_token': 'token-1',
-        'password': 'rahasia123',
-        'password_confirmation': 'rahasia123',
-      });
-      expect(find.byType(ForgotPasswordScreen), findsNothing);
-      expect(find.text('andi@contoh.com'), findsOneWidget);
-      expect(
-        find.text('Password berhasil diganti. Silakan login.'),
-        findsOneWidget,
-      );
-    });
+        expect(server.requests.last.$1, 'reset');
+        expect(server.requests.last.$2, {
+          'email': 'andi@contoh.com',
+          'reset_token': 'token-1',
+          'password': 'rahasia123',
+          'password_confirmation': 'rahasia123',
+        });
+        expect(find.byType(ForgotPasswordScreen), findsNothing);
+        expect(find.text('andi@contoh.com'), findsOneWidget);
+        expect(
+          find.text('Password berhasil diganti. Silakan login.'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }
