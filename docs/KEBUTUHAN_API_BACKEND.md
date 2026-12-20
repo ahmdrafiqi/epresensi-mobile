@@ -563,7 +563,12 @@ public function today(Request $request)
 - `latitude`, `longitude`, `accuracy` berupa angka dalam rentang yang benar.
 - `photo` wajib, berupa gambar (`image/jpeg`; disarankan juga menerima `image/png`), ukuran maksimal sesuai kesepakatan (Q5).
 - Waktu presensi yang disimpan = **waktu server**, bukan `photo_taken_at`. Waktu perangkat disimpan sebagai data pendukung.
-- Aturan lokasi kerja (radius kantor/area), batas akurasi, dan jam kerja **hanya jika sudah diputuskan** tim (Q2, Q3). Jangan dikarang.
+- **Lokasi kerja** (diputuskan 20 Desember 2026, berlaku untuk absen masuk dan pulang):
+  - Di luar radius lokasi kerja terdekat → **422** berisi jarak pegawai dan batasnya.
+  - Pegawai yang punya Kunjungan Dinas pada hari itu tetap diterima; `attendance_evidences.outside_work_area` diisi `true`, dan riwayatnya diberi tanda "Di luar lokasi". Catatan: saat admin menambah Kunjungan Dinas, server sudah mengisi absen masuk dan pulang hari itu, jadi pegawai biasanya tidak perlu absen lagi.
+  - Titik dan radius disimpan di tabel `locations` (`latitude`, `longitude`, `radius_meters`), dan bisa diubah admin lewat `PUT /api/settings/locations/{id}`. Lokasi tanpa koordinat tidak ikut membatasi; jika tidak ada satu pun yang berkoordinat, absen tidak dibatasi.
+  - `GET /attendance/today` mengirim `work_area: { "exempt": false, "locations": [{ "name", "latitude", "longitude", "radius_meters" }] }`, supaya aplikasi bisa menolak sebelum kamera dibuka. Penentu akhirnya tetap server.
+  - Batas akurasi GPS belum diputuskan (Q2).
 - **Fake GPS:** lihat catatan di bawah tabel response.
 
 **Data yang diterima Flutter:** objek yang sama dengan C1 (status hari ini setelah absen), supaya kartu langsung diperbarui tanpa memanggil C1 lagi.
@@ -609,7 +614,7 @@ photo=<file: presensi.jpg, image/jpeg>
 { "status": "error", "message": "Anda sudah absen masuk hari ini." }
 ```
 
-> **Tentang Fake GPS.** Aplikasi **sudah mendeteksi** lokasi palsu lewat penanda dari sistem (Android, dan iOS 15 ke atas) dan memblokir presensi sebelum foto diambil. Pemeriksaan di HP bisa dilewati, misalnya dengan HP yang di-root atau dengan memanggil API langsung, jadi backend tetap perlu memeriksa: (1) identitas diambil dari token, (2) waktu presensi memakai waktu server, (3) `is_mocked` bernilai `true` ditolak dengan **422** dan dicatat, (4) jarak ke lokasi kerja diperiksa setelah aturannya diputuskan (Q2). Karena aplikasi resmi memblokir lebih dulu, `is_mocked` darinya selalu `false`; nilai `false` **bukan bukti** bahwa lokasinya asli.
+> **Tentang Fake GPS.** Aplikasi **sudah mendeteksi** lokasi palsu lewat penanda dari sistem (Android, dan iOS 15 ke atas) dan memblokir presensi sebelum foto diambil. Pemeriksaan di HP bisa dilewati, misalnya dengan HP yang di-root atau dengan memanggil API langsung, jadi backend tetap perlu memeriksa: (1) identitas diambil dari token, (2) waktu presensi memakai waktu server, (3) `is_mocked` bernilai `true` ditolak dengan **422** dan dicatat, (4) jarak ke lokasi kerja diperiksa server (lihat di atas). Karena aplikasi resmi memblokir lebih dulu, `is_mocked` darinya selalu `false`; nilai `false` **bukan bukti** bahwa lokasinya asli.
 
 #### C3. Absen pulang
 
@@ -1145,7 +1150,7 @@ Kami tidak mengetahui struktur database pastinya. Mohon pastikan data berikut **
 ### 6.4 Memerlukan aturan bisnis dari tim
 
 - Jam kerja, toleransi terlambat, shift malam → menentukan `tepat_waktu`/`terlambat` (Q3)
-- Lokasi/radius kerja dan batas akurasi GPS (Q2)
+- Batas akurasi GPS (Q2)
 - Penanganan Fake GPS (Q4)
 - Rumus rasio kehadiran dan definisi angka ringkasan (Q6, Q7)
 - Kuota cuti, tumpang tindih tanggal, hari libur, kewajiban lampiran (Q8)
@@ -1166,7 +1171,7 @@ Kami tidak mengetahui struktur database pastinya. Mohon pastikan data berikut **
 | # | Pertanyaan |
 |---|---|
 | Q1 | Zona waktu resmi presensi apa (WIB?) Apakah semua waktu dari API sudah menyertakan offset? Apakah waktu server dipakai sebagai waktu resmi presensi? |
-| Q2 | Apakah presensi dibatasi lokasi/radius tertentu? Jika ya, lokasi mana, berapa meter, dan apakah ada batas akurasi GPS? Apa pesan yang dikembalikan jika di luar area? |
+| Q2 | *Sebagian terjawab:* radius 200 m dari kantor, lihat C2. Yang belum: apakah ada batas akurasi GPS? |
 | Q3 | Bagaimana menentukan tepat waktu / terlambat (jam masuk, toleransi)? Apakah ada shift, termasuk yang melewati tengah malam? Apakah pulang sebelum jam kerja selesai diperbolehkan? Daftar nilai `status` presensi yang resmi apa saja? |
 | Q4 | Aplikasi sudah menolak langsung jika lokasi palsu terdeteksi. Apakah backend juga menolak (disarankan), dan data percobaan apa yang ingin dicatat? |
 | Q5 | Batas ukuran foto presensi berapa? Foto disimpan berapa lama, dan siapa yang boleh melihatnya? |

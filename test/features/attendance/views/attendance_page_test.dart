@@ -5,6 +5,7 @@ import 'package:e_presensimobile/features/attendance/data/attendance_capture_ser
 import 'package:e_presensimobile/features/attendance/data/attendance_service.dart';
 import 'package:e_presensimobile/features/attendance/models/attendance_capture.dart';
 import 'package:e_presensimobile/features/attendance/models/attendance_today.dart';
+import 'package:e_presensimobile/features/attendance/models/work_area.dart';
 import 'package:e_presensimobile/features/attendance/views/attendance_page.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:flutter/material.dart';
@@ -230,6 +231,73 @@ void main() {
     expect(find.text('Konfirmasi Absen Masuk'), findsNothing);
     expect(find.text('Bukti presensi'), findsNothing);
     expect(find.text('Coba lagi'), findsOneWidget);
+  });
+
+  group('work area', () {
+    // The fake device is at -6.2, 106.816666.
+    WorkArea area({double latitude = -6.2, bool exempt = false}) => WorkArea(
+      isExempt: exempt,
+      locations: [
+        WorkLocation(
+          latitude: latitude,
+          longitude: 106.816666,
+          radiusMeters: 200,
+        ),
+      ],
+    );
+
+    testWidgets('outside: refused before the camera, then inside works', (
+      tester,
+    ) async {
+      final service = FakeAttendanceCaptureService();
+      final server = FakeAttendanceService()
+        ..today = AttendanceToday(workArea: area(latitude: -6.21));
+      await _pumpPage(tester, service, server: server);
+
+      await _tapText(tester, 'Absen Masuk');
+      expect(service.photoRequests, 0);
+      expect(find.text('Di luar lokasi kerja'), findsOneWidget);
+      expect(
+        find.text(
+          'Anda berada sekitar 1,1 km dari lokasi kerja. Absen hanya bisa '
+          'dalam jarak 200 m.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Konfirmasi Absen Masuk'), findsNothing);
+
+      service.latitude = -6.2091;
+      await _tapText(tester, 'Coba lagi');
+      expect(service.photoRequests, 1);
+      expect(find.text('Jarak ke lokasi kerja 101 m'), findsOneWidget);
+      expect(find.text('Konfirmasi Absen Masuk'), findsOneWidget);
+
+      // Walking away before confirming.
+      service.latitude = -6.2;
+      await _tapText(tester, 'Perbarui lokasi');
+      expect(find.text('Konfirmasi Absen Masuk'), findsNothing);
+    });
+
+    testWidgets('outside on an official trip: accepted and marked', (
+      tester,
+    ) async {
+      final service = FakeAttendanceCaptureService();
+      final server = FakeAttendanceService()
+        ..today = AttendanceToday(
+          workArea: area(latitude: -6.21, exempt: true),
+        );
+      await _pumpPage(tester, service, server: server);
+
+      await _tapText(tester, 'Absen Masuk');
+      expect(
+        find.text(
+          'Di luar lokasi kerja (1,1 km). Diterima karena Anda sedang dinas.',
+        ),
+        findsOneWidget,
+      );
+      await _tapText(tester, 'Konfirmasi Absen Masuk');
+      expect(server.sent, ['in']);
+    });
   });
 
   testWidgets('GPS off offers the location settings', (tester) async {
@@ -641,6 +709,7 @@ class FakeAttendanceCaptureService implements AttendanceCaptureService {
   final AttendanceCaptureException? photoFailure;
   final bool cancelPhoto;
 
+  double latitude = -6.2;
   int locationRequests = 0;
   int photoRequests = 0;
   int locationSettingsOpened = 0;
@@ -658,7 +727,7 @@ class FakeAttendanceCaptureService implements AttendanceCaptureService {
     final failure = locationFailure;
     if (failure != null) throw failure;
     return AttendanceLocation(
-      latitude: -6.2,
+      latitude: latitude,
       longitude: 106.816666,
       accuracyMeters: 8,
       recordedAt: DateTime(2026, 12, 5, 9, 30),

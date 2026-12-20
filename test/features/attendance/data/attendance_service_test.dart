@@ -112,6 +112,38 @@ void main() {
     expect((await service().getToday()).checkIn!.toUtc(), _wib(19, 7, 42, 10));
   });
 
+  test('work area: read when sent, ignored when missing or unusable', () async {
+    http.Response area(Object? value) => json({
+      'status': 'success',
+      'data': {'check_in_at': null, 'check_out_at': null, 'work_area': value},
+    });
+    reply = (_) => area({
+      'exempt': true,
+      'locations': [
+        {
+          'name': 'Kantor',
+          'latitude': 0.551013,
+          'longitude': 101.461516,
+          'radius_meters': 200,
+        },
+        {'name': 'Rusak', 'latitude': null},
+      ],
+    });
+    final workArea = (await service().getToday()).workArea!;
+    expect(workArea.isExempt, isTrue);
+    expect(workArea.locations.single.radiusMeters, 200);
+
+    for (final value in [
+      null,
+      'x',
+      <String, Object>{},
+      {'locations': []},
+    ]) {
+      reply = (_) => area(value);
+      expect((await service().getToday()).workArea, isNull);
+    }
+  });
+
   for (final (name, path, send) in [
     ('checkIn', '/attendance/check-in', (ApiAttendanceService s) => s.checkIn),
     ('checkOut', '/attendance/check-out', (s) => s.checkOut),

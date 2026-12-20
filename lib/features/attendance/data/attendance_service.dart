@@ -1,5 +1,6 @@
 import 'package:e_presensimobile/features/attendance/models/attendance_capture.dart';
 import 'package:e_presensimobile/features/attendance/models/attendance_today.dart';
+import 'package:e_presensimobile/features/attendance/models/work_area.dart';
 import 'package:e_presensimobile/shared/data/api_client.dart';
 import 'package:e_presensimobile/shared/data/server_time.dart';
 
@@ -83,6 +84,7 @@ class ApiAttendanceService implements AttendanceService {
     return AttendanceToday(
       checkIn: parseServerTime(data['check_in_at']),
       checkOut: parseServerTime(data['check_out_at']),
+      workArea: WorkArea.tryParse(data['work_area']),
     );
   }
 

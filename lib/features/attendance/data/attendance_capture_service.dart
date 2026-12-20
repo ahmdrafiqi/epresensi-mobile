@@ -152,6 +152,9 @@ enum AttendanceCaptureErrorKind {
   /// The OS reports a fake (mocked) location → attendance is blocked.
   mockedLocation,
 
+  /// Too far from the work location → attendance is refused there.
+  outsideWorkArea,
+
   /// Camera access refused → open app settings.
   cameraPermissionDenied,
 

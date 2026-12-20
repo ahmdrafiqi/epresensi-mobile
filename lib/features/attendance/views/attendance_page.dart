@@ -90,6 +90,7 @@ class _AttendancePageState extends State<AttendancePage> {
     try {
       final location = await _captureService.getCurrentLocation();
       if (!mounted) return;
+      _requireWorkArea(location);
       setState(() {
         _location = location;
         _isLocating = false;
@@ -100,9 +101,8 @@ class _AttendancePageState extends State<AttendancePage> {
       setState(() {
         _locationError = error;
         _isLocating = false;
-        // A fake location also blocks confirming an earlier capture.
-        if (error.kind == AttendanceCaptureErrorKind.mockedLocation &&
-            _pendingAction != null) {
+        // These also block confirming an earlier capture.
+        if (_isBlockingLocation(error) && _pendingAction != null) {
           _pendingAction = null;
           _evidence = null;
         }
@@ -167,10 +167,30 @@ class _AttendancePageState extends State<AttendancePage> {
     });
   }
 
+  static bool _isBlockingLocation(AttendanceCaptureException error) =>
+      error.kind == AttendanceCaptureErrorKind.mockedLocation ||
+      error.kind == AttendanceCaptureErrorKind.outsideWorkArea;
+
+  /// Stops before the camera when the server would refuse this place.
+  void _requireWorkArea(AttendanceLocation location) {
+    final area = _today?.workArea;
+    if (area == null || area.isExempt || _nextAction == null) return;
+    final position = area.locate(location);
+    if (!position.isOutside) return;
+    throw AttendanceCaptureException(
+      'Anda berada sekitar ${position.distanceLabel} dari lokasi kerja. Absen '
+      'hanya bisa dalam jarak ${position.radiusMeters.round()} m.'
+      '${location.accuracyMeters > 100 ? ' Lokasi GPS kurang akurat; coba '
+                'lagi di area terbuka.' : ''}',
+      kind: AttendanceCaptureErrorKind.outsideWorkArea,
+    );
+  }
+
   Future<AttendanceLocation?> _getLocationForAttendance() async {
     try {
       final location = await _captureService.getCurrentLocation();
       if (!mounted) return null;
+      _requireWorkArea(location);
       setState(() => _location = location);
       return location;
     } on AttendanceCaptureException catch (error) {
@@ -499,9 +519,11 @@ class _AttendancePageState extends State<AttendancePage> {
       return AttendanceStep(
         title: 'Lokasi GPS',
         state: AttendanceStepState.failed,
-        statusLabel: error.kind == AttendanceCaptureErrorKind.mockedLocation
-            ? 'Lokasi palsu'
-            : 'Gagal',
+        statusLabel: switch (error.kind) {
+          AttendanceCaptureErrorKind.mockedLocation => 'Lokasi palsu',
+          AttendanceCaptureErrorKind.outsideWorkArea => 'Di luar lokasi kerja',
+          _ => 'Gagal',
+        },
         details: [
           AttendanceInlineMessage(
             message: error.message,
@@ -514,11 +536,21 @@ class _AttendancePageState extends State<AttendancePage> {
     if (location != null) {
       final latitude = location.latitude.toStringAsFixed(6);
       final longitude = location.longitude.toStringAsFixed(6);
+      final area = _today?.workArea;
+      final position = area?.locate(location);
       return AttendanceStep(
         title: 'Lokasi GPS',
         state: AttendanceStepState.done,
         statusLabel: 'Selesai',
         details: [
+          if (position != null)
+            Text(
+              position.isOutside && area!.isExempt
+                  ? 'Di luar lokasi kerja (${position.distanceLabel}). '
+                        'Diterima karena Anda sedang dinas.'
+                  : 'Jarak ke lokasi kerja ${position.distanceLabel}',
+              style: muted,
+            ),
           Text(
             'Akurasi ±${location.accuracyMeters.toStringAsFixed(0)} m · '
             'diambil ${EmployeeTimeFormat.clock(location.recordedAt)}',
